@@ -51,32 +51,43 @@ export function criarOrbitas({ reduzido, ocupado, desenharFios }) {
     const raioY = ry * Math.sqrt(1 - .18 ** 2);
     const angulo = percurso(rx, raioY, inclinacao);
     const interno = w < 500 ? .87 : .73;
-    const raios = new Set();
+    const curvas = new Set();
     trajetorias = astros.map((botao, i) => {
       const { posicaoX, posicaoY, mapaId } = botao.dataset;
       const manual = posicaoX !== undefined;
-      const px = (Number(posicaoX) - .5) * maxX;
-      const py = (Number(posicaoY) - .5) * maxY - inclinacao * px;
-      const raio = manual ? Math.hypot(px / rx, py / raioY)
-        : i % 2 && astros.length <= 6 ? interno : 1;
-      const inicio = Math.atan2(py / raioY, px / rx);
+      let xx = rx, xy = inclinacao * rx, yx = 0, yy = raioY;
       const referencia = tempo.soltos.get(mapaId) ?? 0;
-      if (raio <= 1.01) raios.add(raio);
+      if (manual) {
+        // A primeira coluna é o ponto solto. A outra define a tangente,
+        // limitando a elipse à área disponível mesmo nos cantos.
+        xx = (Number(posicaoX) - .5) * maxX;
+        xy = (Number(posicaoY) - .5) * maxY;
+        const fator = Math.hypot(xx / rx, xy / raioY);
+        yx = -Math.sign(xy) * Math.min(Math.abs(xy * rx / raioY),
+          Math.sqrt(Math.max(0, (maxX / 2) ** 2 - xx ** 2)));
+        yy = Math.sign(xx) * Math.min(Math.abs(xx * raioY / rx),
+          Math.sqrt(Math.max(0, (maxY / 2) ** 2 - xy ** 2)));
+        if (fator < .01) yy = raioY * .12;
+      } else if (i % 2 && astros.length <= 6) {
+        xx *= interno;
+        xy *= interno;
+        yy *= interno;
+      }
+      curvas.add([xx, xy, yx, yy, cx, cy].join(' '));
       return {
         botao, maxX, maxY,
         ponto(fase) {
-          const a = manual ? inicio + (fase - referencia) * volta
+          const a = manual ? (fase - referencia) * volta
             : angulo(.595 + i / astros.length + fase);
-          const x = rx * raio * Math.cos(a);
-          const y = raioY * raio * Math.sin(a) + inclinacao * x;
-          return { x: maxX / 2 + x, y: maxY / 2 + y, profundidade: Math.sin(a) };
+          const x = xx * Math.cos(a) + yx * Math.sin(a);
+          const y = xy * Math.cos(a) + yy * Math.sin(a);
+          return { x: maxX / 2 + x, y: maxY / 2 + y, profundidade: y / ry };
         },
       };
     });
     const trilhas = campo.querySelector('.trilhas');
-    trilhas.innerHTML = [...raios].map(r =>
-      '<ellipse cx="0" cy="0" rx="' + rx * r + '" ry="' + raioY * r +
-      '" transform="matrix(1 ' + inclinacao + ' 0 1 ' + cx + ' ' + cy + ')"/>').join('');
+    trilhas.innerHTML = [...curvas].map(matriz =>
+      '<circle r="1" vector-effect="non-scaling-stroke" transform="matrix(' + matriz + ')"/>').join('');
     posicionar();
   }
 
