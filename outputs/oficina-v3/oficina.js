@@ -212,6 +212,7 @@
     openPanel('Configurações', '<div class="pilha"><p>Perfil local de <strong>' + esc(perfil.nome) +
       '</strong></p><div class="acoes">' + button('profileEdit', 'edit', 'Trocar nome ou PIN') +
       button('logout', '', 'Sair do perfil') + '</div>' +
+      (demoEstatica ? '<p><a class="aviso-demo" href="../privacidade.html" target="_blank" rel="noopener">Privacidade, exclusão de dados e contato</a></p>' : '') +
       (servidorDisponivel && !perfil.servidor ? '<div>' + button('linkServer', 'link', 'Vincular ao servidor') + '</div>' : '') + '</div>');
   }
   function editarPerfil() {

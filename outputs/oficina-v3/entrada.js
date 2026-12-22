@@ -9,6 +9,11 @@ function entradaDePerfil(abrirPerfil) {
   const entrar = $('#entrar');
   const esqueci = $('#esqueci');
   const recuperar = $('#recuperacao');
+  if (demoEstatica) {
+    tela.querySelector('.aviso-demo').hidden = false;
+    esqueci.textContent = 'Esqueci meu PIN ou quero apagar o perfil';
+    recuperar.querySelector('h2').textContent = 'Apagar perfil local';
+  }
   const modos = [...tela.querySelectorAll('[data-modo]')];
   let modo = 'entrar', pin = '', ocupado = false;
 

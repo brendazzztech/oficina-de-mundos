@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#070811">
+  <title>Oficina de Mundos · Um mapa para suas ideias e projetos</title>
+  <meta name="description" content="Explore um mapa de ideias, conecte temas e transforme anotações em projetos com tarefas. Teste a Oficina de Mundos no navegador.">
+  <link rel="icon" href="marca.svg">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header><nav class="wrap" aria-label="Navegação principal">
+  <a class="marca" href="./"><img src="marca.svg" alt="" width="42" height="40">Oficina de Mundos</a>
+  <a href="#conceito">Como funciona</a><a href="#futuro">Próximos escopos</a><a href="privacidade.html">Privacidade</a>
+  <a class="acao" href="oficina-v3/">Testar no navegador</a>
+</nav></header>
+<main>
+  <section class="ceu">
+    <div class="wrap capa">
+      <h1>Um universo para suas ideias.</h1>
+      <p>Guarde uma ideia quando ela surgir. Veja onde ela se conecta com as outras e transforme essa descoberta em um projeto com um próximo passo.</p>
+      <a class="acao" href="oficina-v3/">Testar no navegador <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></a>
+      <small>Use um apelido e um PIN de teste. O perfil fica no navegador.<br>Sem cookies de rastreamento. <a href="privacidade.html#cookies">Saiba mais</a></small>
+      <small class="credito"><a href="https://esahubble.org/images/potw2235a/">M74 · ESA/Hubble &amp; NASA, R. Chandar</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></small>
+    </div>
+  </section>
+  <section class="wrap conceito" id="conceito">
+    <div>
+      <h2>Uma ideia pode morar em duas galáxias.</h2>
+      <p>Imagine um diário de bordo que também pode virar um podcast. Na Oficina, cada galáxia reúne um assunto. O mesmo diário aparece em <strong>Viagens</strong> e em <strong>Criação</strong>. Quando você edita a ideia, a mudança aparece nos dois lugares.</p>
+      <p>Abra o mapa para descobrir relações ou use o <strong>Acervo</strong> para buscar pelo nome. Quando uma ideia virar projeto, você pode escrever textos, definir tarefas e retomar de onde parou.</p>
+    </div>
+    <figure>
+      <div class="mapa">
+        <svg viewBox="0 0 400 245" aria-hidden="true"><path d="M64 57 198 177 334 57" stroke="#af9ada" stroke-width="1.5" stroke-dasharray="5 5" fill="none"/></svg>
+        <div><canvas width="360" height="260" aria-hidden="true"></canvas>Viagens</div>
+        <div><canvas width="360" height="260" aria-hidden="true"></canvas>Criação</div>
+        <div><canvas width="360" height="260" aria-hidden="true"></canvas>Diário de bordo</div>
+      </div>
+      <figcaption>Uma única anotação, dois caminhos para encontrá-la.</figcaption>
+    </figure>
+  </section>
+  <section class="ensaio"><div class="wrap">
+    <h2>Experimente com os exemplos</h2>
+    <p>Crie um perfil e escolha <strong>Explorar exemplos</strong>. Abra <strong>Viagens</strong>, entre em <strong>Atlas de viagens</strong> e marque a tarefa <strong>Gravar relatos locais</strong>. Volte ao mapa para ver o progresso do projeto.</p>
+    <a class="acao" href="oficina-v3/">Abrir a Oficina</a>
+    <p class="aviso">A demonstração salva seus dados neste navegador, sem sincronização ou conexão com IA. Para guardar uma cópia, use <strong>Arquivos → Exportar universo</strong>. <a href="privacidade.html">Cookies, privacidade e exclusão de dados</a></p>
+  </div></section>
+  <section class="wrap escopos" id="futuro">
+    <h2>Próximos escopos</h2>
+    <p>Você está testando a V3. Estes são os objetivos em estudo para as próximas versões, sem datas de lançamento definidas.</p>
+    <dl>
+      <div><dt><span>V4</span>Materiais e fontes</dt><dd>Reunir documentos, imagens, áudios e links junto de cada ideia. Encontrar um trecho e voltar ao material de origem, com controle sobre o que guardar ou excluir.</dd></div>
+      <div><dt><span>V5</span>Descoberta de relações</dt><dd>Sugerir conexões e agrupamentos, explicar por que duas ideias parecem próximas e deixar você aceitar ou recusar cada sugestão.</dd></div>
+      <div><dt><span>V6</span>Pesquisa com IA</dt><dd>Testar respostas apoiadas nos materiais do seu universo, com fontes que você possa conferir. Comparar a utilidade com a busca comum e avaliar privacidade e custos.</dd></div>
+      <div><dt><span>V7</span>Integração com seu agente</dt><dd>Avaliar uma conexão opcional com um agente de IA para enviar um pedido e receber a entrega no Estúdio. Você escolhe o que compartilhar e pode revogar o acesso.</dd></div>
+    </dl>
+  </section>
+</main>
+<footer><div class="wrap">
+  <a href="https://github.com/brendazzztech/oficina-de-mundos">Código aberto no GitHub</a>
+  <a href="privacidade.html">Cookies e privacidade</a><a href="privacidade.html#exclusao">Excluir dados</a>
+  <a href="privacidade.html#contato">Contato com a IAztech</a>
+</div></footer>
+<script src="oficina-v2/componentes/desenho.js"></script>
+<script src="oficina-v2/componentes/universo.js"></script>
+<script src="oficina-v2/componentes/astros.js"></script>
+<script src="mapa.js"></script>
+</body>
+</html>

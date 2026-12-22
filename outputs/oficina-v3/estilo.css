@@ -289,3 +289,6 @@ dialog[open] { animation: painel-chegada 170ms ease-out both; }
   :root:not([data-movimento=normal]) *, :root:not([data-movimento=normal]) *::before,
   :root:not([data-movimento=normal]) *::after { animation: none !important; transition: none !important; }
 }
+
+.aviso-demo { color: var(--soft); font-size: 14px; margin-bottom: 16px; }
+.aviso-demo a, a.aviso-demo { color: var(--lav); text-underline-offset: 3px; }

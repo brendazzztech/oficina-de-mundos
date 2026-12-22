@@ -1,5 +1,6 @@
 const appAndroid = location.hostname === 'appassets.androidplatform.net';
-const servidorDisponivel = !appAndroid && /^https?:$/.test(location.protocol);
+const demoEstatica = document.documentElement.hasAttribute('data-demo');
+const servidorDisponivel = !demoEstatica && !appAndroid && /^https?:$/.test(location.protocol);
 
 async function solicitarApi(caminho, opcoes = {}) {
   let resposta;
