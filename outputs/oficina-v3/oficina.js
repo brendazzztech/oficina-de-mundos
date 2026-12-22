@@ -31,8 +31,8 @@
     salvar: salvarLocal, aviso: notice, painel: openPanel, fechar: closePanel,
     conectado: () => Boolean(perfil?.servidor && servidorDisponivel),
     conectar: servidorDisponivel ? () => {
-      if (perfil.servidor) abrirIntegracoes('Meu agente');
-      else vincularServidor(() => abrirIntegracoes('Meu agente'));
+      if (perfil.servidor) abrirIntegracoes({ estudio: true });
+      else vincularServidor(() => abrirIntegracoes({ estudio: true }));
     } : null,
   });
   const button = (cmd, iconName, label, cls = '') => btn(cmd, iconName, label, label, cls);
@@ -882,14 +882,14 @@
       controles().forEach((controle) => { controle.disabled = false; });
     }
   }
-  function abrirIntegracoes(agente = null) {
+  function abrirIntegracoes({ estudio = false } = {}) {
     if (!perfil?.servidor) return;
     const caminho = 'mcp/tokens';
-    openPanel(agente ? 'Conector do agente' : 'Integrações MCP', '<div class="pilha" id="integracoes-mcp">' +
-      (agente ? '<p>No seu agente, cadastre o endereço da Oficina em Conectores MCP e escolha as ferramentas de listar pedidos e entregar no Estúdio.</p>' :
+    openPanel(estudio ? 'Conectar meu agente' : 'Integrações MCP', '<div class="pilha" id="integracoes-mcp">' +
+      (estudio ? '<p>Configure o endereço da Oficina e o token no conector MCP do seu agente. Habilite listar_pedidos_estudio e entregar_no_estudio para que ele busque pedidos e entregue os materiais nesta conta.</p>' :
         '<p>Gere um token para conectar a Zapia ou outro cliente MCP ao seu universo.</p>') +
       '<label>Endereço do servidor MCP<input id="endereco-mcp" readonly></label>' +
-      '<form class="pilha"><label>Nome do token<input name="nome" placeholder="' + (agente ? 'Meu agente' : 'Zapia') +
+      '<form class="pilha"><label>Nome do token<input name="nome" placeholder="' + (estudio ? 'Meu agente de pesquisa' : 'Zapia') +
       '" maxlength="60" required></label>' +
       '<div>' + saveButton('Gerar token') + '</div></form>' +
       '<div class="pilha" id="token-emitido" hidden>' +

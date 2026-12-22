@@ -12,11 +12,11 @@ Imagens adaptadas para a cena — [ESA/Hubble & NASA, R. Chandar](https://esahub
 
 ## O que vem depois da V3
 
-O plano em estudo começa com documentos, imagens, áudios e links associados a ideias (V4). O objetivo da V5 é revelar conexões que a pessoa possa revisar. A V6 avalia pesquisa com IA e fontes verificáveis. A V7 explora uma integração opcional com um agente de IA para pedidos e entregas no Estúdio.
+O plano em estudo começa com documentos, imagens, áudios e links associados a ideias (V4). O objetivo da V5 é revelar conexões que a pessoa possa revisar. A V6 avalia pesquisa com IA e fontes verificáveis. A V7 tem como objetivo permitir que cada pessoa conecte seu próprio agente de IA para gerar materiais e entregá-los diretamente no Estúdio.
 
 ## Teste pelo GitHub Pages
 
-Na [demonstração pública](https://brendazzztech.github.io/oficina-de-mundos/oficina-v3/), crie um perfil local com apelido e PIN de teste e escolha **Explorar exemplos**. O perfil fica no navegador. O site estático funciona sem o servidor, sincronização ou IA conectada.
+Na [demonstração pública](https://brendazzztech.github.io/oficina-de-mundos/oficina-v3/), crie um perfil local com apelido e PIN de teste e escolha **Explorar exemplos**. O perfil fica no navegador. No Estúdio, use **Pedir ao meu agente → Guardar pedido → Copiar pedido**. Cole a instrução na conversa do agente que você usa e traga a resposta em JSON por **Colar entrega**. A [conexão direta por MCP](docs/v3-inicio.md#estúdio-e-seu-agente-de-ia) requer uma instalação com servidor e um agente compatível.
 
 Para reproduzir o site da demonstração, execute `node pages/montar.mjs` na raiz e sirva a pasta gerada `_site` em localhost. O [fluxo de publicação](.github/workflows/pages.yml) atualiza o GitHub Pages a partir da `main`.
 

@@ -9,7 +9,7 @@ function criarEstudio(area, { salvar, aviso, painel, fechar, conectado, conectar
     '<button type="button" data-estudio="' + acao + '" class="' + classe + '">' + (icone ? icon(icone) : '') + esc(rotulo) + '</button>';
   const atual = () => acervo.paginas.find((pagina) => pagina.id === paginaId);
   const nome = (pagina) => pagina.titulo || pagina.entrega?.titulo || 'Sem título';
-  const subtitulo = (pagina) => pagina.entrega ? 'Com entrega' : pagina.publicado ? 'Disponível para o agente' : pagina.pedido ? 'Com pedido' : '';
+  const subtitulo = (pagina) => pagina.entrega ? 'Com entrega' : pagina.publicado ? 'Disponível via MCP' : pagina.pedido ? 'Com pedido' : '';
 
   function persistir() {
     clearTimeout(timer);
@@ -150,7 +150,7 @@ function criarEstudio(area, { salvar, aviso, painel, fechar, conectado, conectar
   function pedidoDaPagina(pagina) {
     if (modo === 'pedir' && !pagina.publicado) {
       return '<section class="estudio-pedido"><h3>Pedido para meu agente</h3><form data-form-estudio="pedido" class="pilha">' +
-        '<label for="estudio-pedido">O que você quer que ele prepare?</label><textarea id="estudio-pedido" name="pedido" rows="4" maxlength="5000" required ' +
+        '<label for="estudio-pedido">Que material você quer gerar?</label><textarea id="estudio-pedido" name="pedido" rows="4" maxlength="5000" required ' +
         'placeholder="Ex.: desenhe um mapa das cidades e monte uma tabela com as rotas.">\n' + esc(pagina.pedido) + '</textarea>' +
         '<div class="acoes"><button class="primario" type="submit">Guardar pedido</button>' +
         comando('consultar', 'Cancelar') + '</div></form></section>';
@@ -159,18 +159,20 @@ function criarEstudio(area, { salvar, aviso, painel, fechar, conectado, conectar
     if (pagina.entrega && matchMedia('(max-width: 670px)').matches) {
       return '<details class="pedido-original"><summary>Ver o pedido original</summary>' + paragrafo(pagina.pedido) + '</details>';
     }
-    const status = pagina.entrega ? 'Entrega disponível' : pagina.publicado ? 'Disponível no conector do agente' : 'Pedido guardado neste perfil';
+    const status = pagina.entrega ? 'Entrega disponível' : pagina.publicado ? 'Disponível pelo conector MCP' : 'Pedido guardado neste perfil';
     const publicar = conectado() && !pagina.publicado && !pagina.entrega ? comando('publicar', 'Disponibilizar ao agente', 'export', 'primario') : '';
     const consultar = conectado() && pagina.publicado && !pagina.entrega ? comando('consultarEntrega', 'Buscar entrega', 'reset') : '';
     return '<section class="estudio-pedido"><div class="estudio-pedido-topo"><h3>Pedido para meu agente</h3><small>' + status + '</small></div>' +
-      paragrafo(pagina.pedido) + '<div class="acoes">' + publicar + consultar + comando('copiar', 'Copiar para o agente') +
+      paragrafo(pagina.pedido) +
+      (!pagina.entrega && !conectado() ? '<p class="suave">Copie o pedido para a conversa com seu agente. Depois, use “Colar entrega” para abrir a resposta em JSON aqui.</p>' : '') +
+      '<div class="acoes">' + publicar + consultar + comando('copiar', 'Copiar pedido') +
       (!pagina.publicado && !pagina.entrega ? comando('pedir', 'Editar pedido') : '') +
       (!pagina.entrega ? comando('importar', 'Colar entrega') : '') + '</div></section>';
   }
 
   function paginaEmBranco() {
     return '<div class="estudio-inicio"><h2 tabindex="-1" id="estudio-titulo">Estúdio</h2>' +
-      '<p class="suave">Escreva suas ideias ou peça ao seu agente para preparar um material.</p><div class="acoes">' +
+      '<p class="suave">Escreva suas ideias ou peça ao seu agente de IA que prepare um material.</p><div class="acoes">' +
       comando('nova', 'Começar a escrever', 'plus', 'primario') + comando('novoPedido', 'Pedir ao meu agente', 'jelly') +
       '</div><div class="estudio-importar">' + comando('importar', 'Colar entrega', 'box') + '</div></div>';
   }
@@ -194,7 +196,7 @@ function criarEstudio(area, { salvar, aviso, painel, fechar, conectado, conectar
       '<label class="so-leitor" for="estudio-filtro">Buscar página</label><input id="estudio-filtro" type="search" value="' + esc(filtro) +
       '" placeholder="Buscar página">' + '<nav class="estudio-paginas" aria-label="Páginas">' + listaDePaginas() + '</nav>' +
       '<div class="estudio-acervo-rodape">' + comando('importar', 'Colar entrega', 'box') +
-      (conectar ? comando('conectar', 'Conector do agente', 'link') : '') + '</div></aside>' +
+      (conectar ? comando('conectar', 'Conectar meu agente', 'link') : '') + '</div></aside>' +
       '<article class="estudio-pagina"><div class="estudio-barra">' +
       '<button type="button" data-estudio="menu" class="estudio-menu" aria-controls="estudio-minhas-paginas" aria-expanded="' +
       menuCelular + '">' + icon('list') + '<span>Páginas</span></button>' +
@@ -234,7 +236,7 @@ function criarEstudio(area, { salvar, aviso, painel, fechar, conectado, conectar
         pagina.entrega = entregasDoEstudio.ler(pedido.entrega);
       }
       persistir();
-      if (mesmo()) { render(); status(publicar ? 'Pedido disponível no conector do agente.' : 'Entrega recebida.'); }
+      if (mesmo()) { render(); status(publicar ? 'Pedido disponível pelo conector MCP.' : 'Entrega recebida.'); }
     } catch (erro) {
       if (mesmo()) status(erro.message);
     } finally {
@@ -271,17 +273,17 @@ function criarEstudio(area, { salvar, aviso, painel, fechar, conectado, conectar
   }
 
   async function copiar(pagina) {
-    const pedido = pagina.publicado ? 'Busque meu pedido ' + pagina.id +
+    const pedido = pagina.publicado && conectado() ? 'Busque meu pedido ' + pagina.id +
       ' com listar_pedidos_estudio e devolva o resultado com entregar_no_estudio.' :
-      'Prepare o material deste pedido da Oficina de Mundos.\n\n' + pagina.pedido +
-      '\n\nDevolva só um objeto JSON com "titulo" e "blocos" (lista de objetos). Use os tipos que couberem. ' +
+      'Prepare o material solicitado para o Estúdio da Oficina de Mundos.\n\n' + pagina.pedido +
+      '\n\nDevolva apenas um objeto JSON válido, sem cercas de código, com "titulo" e "blocos" (lista de objetos). Use os tipos que couberem. ' +
       'Exemplos de blocos aceitos:\n' + entregasDoEstudio.formatos;
     try {
       await navigator.clipboard.writeText(pedido);
       if (atual() === pagina) status('Pedido copiado. Cole na conversa com seu agente.');
     } catch {
       if (atual() !== pagina || area.hidden) return;
-      painel('Copiar para o agente', '<label>Selecione e copie o pedido<textarea readonly rows="10">\n' + esc(pedido) + '</textarea></label>',
+      painel('Copiar pedido', '<label>Selecione e copie o pedido<textarea readonly rows="10">\n' + esc(pedido) + '</textarea></label>',
         null, 'textarea');
       document.querySelector('#painel textarea').select();
     }
@@ -334,7 +336,7 @@ function criarEstudio(area, { salvar, aviso, painel, fechar, conectado, conectar
     if (!pagina) return;
     if (evento.target.dataset.formEstudio === 'pedido') {
       const pedido = new FormData(evento.target).get('pedido').trim();
-      if (!pedido) { status('Descreva o que você quer pedir ao seu agente.'); return; }
+      if (!pedido) { status('Descreva o material que você quer gerar.'); return; }
       pagina.pedido = pedido;
       if (!pagina.titulo.trim()) pagina.titulo = pedido.split('\n')[0].slice(0, 100);
       persistir();

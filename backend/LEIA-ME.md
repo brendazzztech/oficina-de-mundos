@@ -35,12 +35,12 @@ O servidor fala **Streamable HTTP** via POST em `/oficina/oficina-v3/mcp`. Usa a
 | --- | --- |
 | `adicionar_ideia` | Cria uma ideia avulsa, com título e descrição opcional. |
 | `adicionar_tarefa` | Acrescenta uma tarefa pendente a um projeto ativo, identificado por título completo ou ID. |
-| `listar_pedidos_estudio` | Lê pedidos que a pessoa disponibilizou ao agente, por ID ou em lista de pendências. |
+| `listar_pedidos_estudio` | Lê pedidos que a pessoa disponibilizou aos agentes conectados, por ID ou em lista de pendências. |
 | `entregar_no_estudio` | Publica o resultado do pedido para a mesma conta, em blocos de texto, tabela, mapa, desenho e links. |
 
 As alterações de ideias e tarefas recebem um UUID de operação. Repetir o mesmo pedido com o mesmo UUID devolve o recibo original. Uma chamada com conteúdo diferente e o mesmo UUID é recusada. Depois de uma alteração no universo por MCP, use **Abrir do servidor** para ver a revisão nova. Alterações manuais pendentes podem ser exportadas antes de abrir.
 
-O Estúdio usa a API web autenticada em `/api/estudio` para disponibilizar pedidos e em `/api/estudio/<id>` para consultar a entrega. O POST exige a origem web configurada. A entrega usa o ID do pedido como chave e duas chamadas com os mesmos blocos retornam o mesmo recibo. Cada pedido aceita uma entrega. Os pedidos e as entregas são armazenados no SQLite sem mudar a revisão do universo. O agente pode usar essas duas ferramentas em um conector MCP quando o host da Oficina estiver liberado na instalação dele.
+O Estúdio usa a API web autenticada em `/api/estudio` para disponibilizar pedidos e em `/api/estudio/<id>` para consultar a entrega. O POST exige a origem web configurada. A entrega usa o ID do pedido como chave e duas chamadas com os mesmos blocos retornam o mesmo recibo. Cada pedido aceita uma entrega. Os pedidos e as entregas são armazenados no SQLite sem mudar a revisão do universo. Cada pessoa pode configurar o agente de sua escolha com um conector MCP compatível. O token identifica a conta da Oficina e dá acesso às ferramentas dessa conta. Ele não restringe o agente a um único pedido.
 
 ### Tokens de integração
 

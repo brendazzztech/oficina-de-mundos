@@ -16,13 +16,26 @@ Explore os exemplos para abrir galáxias e astros, ou comece com uma ideia. Abra
 
 No celular, **Universo**, **Estúdio** e **Acervo** ficam na barra inferior. Abra **Mais opções** para acessar **Arquivos** e **Configurações**. O disco do **Buraco Negro** fica solto na home e nas galáxias. Toque nele para abrir o arquivo ou arraste para movê-lo. Dentro de uma galáxia, passe o disco por cima dos astros para arquivá-los. **Desfazer** recupera todos os astros engolidos no último arrasto. Para conectar astros, ative o ícone de corrente. O arrasto comum e a mãozinha movem os astros e guardam suas posições.
 
-## Estúdio e seu agente
+## Estúdio e seu agente de IA
 
 O **Estúdio** guarda páginas com anotações próprias, pedidos em linguagem natural e entregas para consulta. Uma entrega pode combinar texto, tabela, mapa de relações, desenho vetorial e links. As anotações são salvas no perfil enquanto você escreve e entram na exportação em **Arquivos**.
 
-Na web com o backend ativo, abra **Estúdio → Conector do agente** para vincular o perfil e gerar uma credencial da Oficina. Cadastre a URL e a credencial nos conectores MCP do seu agente e habilite as duas ferramentas do Estúdio. Na página do pedido, use **Disponibilizar ao agente** e **Copiar para o agente**. Na conversa dele, cole a instrução copiada. Volte à página e use **Buscar entrega**. O servidor guarda somente os pedidos que você disponibiliza. As anotações ficam no perfil local.
+### No GitHub Pages, no Android ou sem servidor
 
-No Android ou no modo offline, use **Copiar para o agente** para levar o pedido e o formato de entrega à conversa do agente. Volte ao Estúdio e use **Colar entrega** para abrir a resposta JSON.
+1. Abra **Estúdio → Pedir ao meu agente**. Se já tiver páginas, use **Novo pedido**. Experimente pedir uma tabela com as etapas de uma viagem.
+2. Selecione **Guardar pedido** e **Copiar pedido**. Cole a instrução na conversa com o agente de sua escolha. Ela inclui o formato de resposta esperado.
+3. Copie o JSON da resposta, volte à página do pedido e use **Colar entrega → Abrir entrega**. O material fica salvo nessa página.
+
+### Conexão direta com servidor
+
+Cada pessoa pode configurar seu agente se ele aceitar MCP por Streamable HTTP com autenticação Bearer e tiver acesso ao servidor da Oficina. O GitHub Pages funciona apenas com a troca manual.
+
+1. Abra **Estúdio → Conectar meu agente**. Vincule o perfil à sua conta no servidor e gere um token para o agente.
+2. No conector MCP do agente, configure o endereço e o token. Habilite `listar_pedidos_estudio` e `entregar_no_estudio`. Guarde o token nas configurações do conector, fora da conversa.
+3. Na página do pedido, escolha **Disponibilizar ao agente** e **Copiar pedido**. Cole a instrução na conversa para que o agente busque o pedido pelo ID, gere o material e entregue na mesma página. Use **Buscar entrega** para atualizar a página.
+4. Para encerrar o acesso, abra **Conectar meu agente** e revogue o token.
+
+Os tokens de uma conta dão acesso às ferramentas MCP dessa conta, inclusive aos pedidos disponibilizados para outros agentes. Cada pedido aceita uma entrega. As anotações pessoais da página ficam no perfil local.
 
 As imagens da home foram redimensionadas e adaptadas para o movimento da cena. A galáxia M74 tem crédito **ESA/Hubble & NASA, R. Chandar**. O campo de Ofiúco tem crédito **ESO/Digitized Sky Survey 2**, com agradecimento a **Davide De Martin**. [M74](https://esahubble.org/images/potw2235a/) · [Ofiúco](https://www.eso.org/public/images/eso1604d/)
 

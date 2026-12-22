@@ -54,7 +54,7 @@ export async function atenderMcp(req, res, mensagem, banco, titular) {
   }));
 
   server.registerTool('listar_pedidos_estudio', {
-    description: 'Lê os pedidos que a pessoa publicou no Estúdio para o agente. Informe o ID quando ela indicar um pedido específico.',
+    description: 'Lê os pedidos que a pessoa disponibilizou no Estúdio para os agentes conectados. Informe o ID quando ela indicar um pedido específico.',
     inputSchema: { pedido_id: z.uuid().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, ({ pedido_id }) => {
