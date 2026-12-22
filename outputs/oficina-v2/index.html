@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090a10">
+  <title>Oficina de Mundos · Universo</title>
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <header>
+    <h1><svg class="logo" viewBox="0 0 58 54" aria-hidden="true">
+      <defs><linearGradient id="violeta" x2=".9" y2=".85"><stop stop-color="#e4daff"/><stop offset=".45" stop-color="#b095ff"/><stop offset="1" stop-color="#7757fb"/></linearGradient></defs>
+      <g transform="translate(28 28) rotate(-32)">
+        <circle r="18" fill="url(#violeta)"/>
+        <path d="M-17 -5C-36 -2 -31 7 0 7S36 -2 17 -5" fill="none" stroke="#090a10" stroke-width="6"/>
+        <path d="M-18 -5C-36 -2 -31 5 0 5S36 -2 18 -5" fill="none" stroke="#dacbff" stroke-width="3" stroke-linecap="round"/>
+      </g><path d="M46 0Q47 7 54 8Q47 9 46 16Q45 9 38 8Q45 7 46 0" fill="#dcccff"/><circle cx="7" cy="11" r="2" fill="#a883ff"/>
+    </svg>Oficina de Mundos</h1>
+    <nav id="views" aria-label="Visualização"></nav>
+    <div id="global"></div>
+  </header>
+  <main>
+    <section id="space" aria-label="Mapa do universo">
+      <canvas id="sky" aria-hidden="true"></canvas>
+      <canvas id="world" aria-hidden="true"></canvas>
+      <div id="objects"></div>
+      <button id="vault" data-cmd="archive" aria-label="Abrir arquivo"></button>
+      <div id="workspace"></div>
+      <div id="undo"></div>
+      <nav id="tools" aria-label="Ferramentas do universo"></nav>
+      <div id="lower"></div>
+      <div id="hint"></div>
+      <div id="zoom"></div>
+      <div id="empty" hidden></div>
+      <div id="lens" hidden><canvas></canvas><button data-cmd="inspect"></button></div>
+    </section>
+    <section id="list" hidden aria-label="Lista do universo"></section>
+  </main>
+  <dialog aria-labelledby="title"></dialog>
+  <div role="status" id="snack"></div>
+  <script src="componentes/desenho.js"></script>
+  <script src="componentes/universo.js"></script>
+  <script src="componentes/astros.js"></script>
+  <script src="componentes/mapa.js"></script>
+  <script src="componentes/paineis.js"></script>
+  <script src="oficina.js"></script>
+</body>
+</html>

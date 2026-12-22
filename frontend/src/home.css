@@ -1,0 +1,88 @@
+/* Sem Preflight. Utilitários com prefixo para não afetar as telas em JS. */
+@import "tailwindcss/theme.css" layer(theme) prefix(om);
+@import "tailwindcss/utilities.css" source(none) prefix(om);
+@source "./home.jsx";
+
+/* A projeção da câmera cobre a janela mesmo quando o mapa foi rolado. */
+dialog.voo-galaxia, .fim-voo {
+  position: fixed; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0;
+  width: 100%; height: 100%; max-width: none; max-height: none; overflow: hidden;
+}
+dialog.voo-galaxia::backdrop { background: transparent; }
+.voo-galaxia canvas { display: block; width: 100%; height: 100%; }
+.fim-voo { background: #050511; z-index: 20; pointer-events: none; }
+html:has(.voo-galaxia[open]) { overflow: hidden; }
+
+.na-galaxia #mapa {
+  background: radial-gradient(ellipse at 25% 65%, #30205742, transparent 61%),
+    radial-gradient(ellipse at 93% 30%, #183d6038, transparent 48%), #060715;
+}
+.na-galaxia #mapa::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: -1;
+  background-image: var(--poeira-estelar);
+}
+.na-galaxia #mapa-conteudo {
+  background: radial-gradient(ellipse at 44% 54%, color-mix(in srgb, var(--tom-galaxia) 9%, transparent), transparent 68%);
+}
+.na-galaxia .orbita strong { font-size: clamp(16px, 2vw, 23px); }
+.na-galaxia .orbita small { margin-top: 5px; }
+.na-galaxia .orbita canvas { width: 110%; max-width: 265px; }
+@media (max-width: 670px) {
+  .na-galaxia #mapa-conteudo { padding: 20px 16px; gap: 14px; }
+  .na-galaxia .titulo { gap: 12px; }
+  .na-galaxia .titulo .acoes { gap: 6px; }
+  .na-galaxia .titulo [data-cmd=mapa] { padding-inline: 9px; font-size: 13px; }
+  .na-galaxia .campo-orbitas { align-content: space-evenly; }
+}
+
+/* A trilha passa pelo centro do desenho. O nome permanece na horizontal. */
+.na-galaxia .campo-orbitas[data-sistema] {
+  display: block; padding: 0; min-height: var(--altura-sistema, 392px);
+  --largura-astro: clamp(118px, 23%, 192px);
+
+}
+.na-galaxia [data-sistema] .orbita {
+  position: absolute; top: 0; left: 0; width: var(--largura-astro);
+  height: auto;
+  justify-content: start; padding: 0; border: none; gap: 0;
+  text-shadow: 0 1px 5px #060715, 0 1px 12px #060715;
+}
+.na-galaxia [data-sistema] .orbita canvas {
+  width: 100%; flex: none; scale: var(--escala-astro, 1);
+}
+.na-galaxia [data-sistema] .orbita strong {
+  font-size: clamp(14px, 1.8vw, 19px); width: 100%; white-space: nowrap;
+  text-overflow: ellipsis; overflow: hidden; line-height: 1.25;
+}
+.na-galaxia [data-sistema] .orbita small { margin-top: 2px; font-size: 12px; }
+.na-galaxia [data-sistema] .atalho-abismo {
+  --abismo-largura: clamp(86px, 23%, 204px);
+  top: clamp(var(--abismo-meia-altura), var(--abismo-y, var(--centro-y)), calc(100% - var(--abismo-meia-altura)));
+}
+.trilhas {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  fill: none; stroke: color-mix(in srgb, var(--tom-galaxia) 36%, transparent);
+  stroke-width: 1;
+}
+[data-sistema]::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse closest-side at 50% var(--centro-y),
+    #ff9a542b, #ea749807 52%, transparent 95%);
+}
+.na-galaxia .campo-orbitas[data-sistema].compacto { --largura-astro: clamp(98px, 20%, 145px); }
+[data-cmd=pausarOrbitas][aria-pressed=false] .retomar-curso,
+[data-cmd=pausarOrbitas][aria-pressed=true] .pausar-curso { display: none; }
+@media (max-width: 670px) {
+  .na-galaxia #mapa { min-height: calc(100dvh - 57px - var(--barra-inferior)); }
+  .na-galaxia #mapa-conteudo:has([data-sistema]) { gap: 10px; padding-block: 16px; }
+  .na-galaxia .titulo:has([data-cmd=pausarOrbitas]) .acoes { width: 100%; }
+  .na-galaxia .titulo:has([data-cmd=pausarOrbitas]) [data-cmd=mapa] { margin-left: auto; }
+  .na-galaxia .titulo:has([data-cmd=pausarOrbitas]) [data-cmd=mapa] span { display: none; }
+  .na-galaxia .titulo:has([data-cmd=pausarOrbitas]) [data-cmd=mapa] { width: 44px; }
+  .na-galaxia .campo-orbitas[data-sistema] { --largura-astro: clamp(100px, 34%, 152px); }
+}
+.voo-planeta::before {
+  content: ""; position: absolute; inset: 0; opacity: var(--luz, 0);
+  background: radial-gradient(circle closest-side, var(--halo) 12%, transparent 98%), var(--poeira-estelar);
+}
+.voo-planeta canvas { position: relative; }

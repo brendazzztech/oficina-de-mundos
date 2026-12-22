@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nome_app">Oficina de Mundos</string>
+    <style name="OficinaTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0C0B16</item>
+        <item name="android:colorAccent">#CFB6FF</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>

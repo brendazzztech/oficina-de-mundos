@@ -1,0 +1,70 @@
+# Oficina de Mundos V3
+
+Este repositório contém a V3 web, o app Android offline e a base nativa iOS. A V2 continua disponível pelos caminhos do pacote original.
+
+## Rodar
+
+- **Web.** No Chrome, abra [index.html](../outputs/oficina-v3/index.html) a partir de um clone com as duas pastas no lugar. Para acesso por rede, use HTTPS. Para rodar o backend de desenvolvimento, consulte o [guia local](../backend/LEIA-ME.md).
+- **Android.** Abra [android](../android) no Android Studio ou rode `./gradlew :app:assembleDebug` dentro dessa pasta com JDK 17 e Android SDK 36. O APK sai em `app/build/outputs/apk/debug/app-debug.apk`. O app requer Android 10 ou superior e o Android System WebView atualizado. A interface web é empacotada dentro do APK e roda offline.
+- **iOS.** Abra [Oficina.xcodeproj](../ios/Oficina.xcodeproj) no Xcode, selecione um simulador e rode o alvo **Oficina**. O app usa Swift, SwiftUI, Canvas e os seletores nativos de arquivo. O alvo começa no iOS 17. A instalação em aparelho físico exige configurar a assinatura do projeto na conta apropriada.
+
+## Percurso inicial
+
+Na web e no Android, crie um perfil com nome e PIN de quatro dígitos. As alterações são salvas no armazenamento local do perfil. Use **Configurações** para trocar o nome ou o PIN e sair. A recuperação de PIN pela entrada apaga o perfil local selecionado, incluindo seu universo. Para transferir um universo entre navegadores, aparelhos e plataformas, use **Arquivos → Exportar universo** e **Abrir universo**.
+
+Explore os exemplos para abrir galáxias e astros, ou comece com uma ideia. Abra um projeto e volte à visão geral para encontrar **Retomar de onde parei**. A home usa o mapa animado. Nas telas de trabalho, o fundo é estático e os efeitos aparecem em ações pontuais. A preferência do sistema por movimento reduzido desliga os efeitos.
+
+No celular, **Universo**, **Estúdio** e **Acervo** ficam na barra inferior. Abra **Mais opções** para acessar **Arquivos** e **Configurações**. O disco do **Buraco Negro** fica solto na home e nas galáxias. Toque nele para abrir o arquivo ou arraste para movê-lo. Dentro de uma galáxia, passe o disco por cima dos astros para arquivá-los. **Desfazer** recupera todos os astros engolidos no último arrasto. Para conectar astros, ative o ícone de corrente. O arrasto comum e a mãozinha movem os astros e guardam suas posições.
+
+## Estúdio e seu agente
+
+O **Estúdio** guarda páginas com anotações próprias, pedidos em linguagem natural e entregas para consulta. Uma entrega pode combinar texto, tabela, mapa de relações, desenho vetorial e links. As anotações são salvas no perfil enquanto você escreve e entram na exportação em **Arquivos**.
+
+Na web com o backend ativo, abra **Estúdio → Conector do agente** para vincular o perfil e gerar uma credencial da Oficina. Cadastre a URL e a credencial nos conectores MCP do seu agente e habilite as duas ferramentas do Estúdio. Na página do pedido, use **Disponibilizar ao agente** e **Copiar para o agente**. Na conversa dele, cole a instrução copiada. Volte à página e use **Buscar entrega**. O servidor guarda somente os pedidos que você disponibiliza. As anotações ficam no perfil local.
+
+No Android ou no modo offline, use **Copiar para o agente** para levar o pedido e o formato de entrega à conversa do agente. Volte ao Estúdio e use **Colar entrega** para abrir a resposta JSON.
+
+As imagens da home foram redimensionadas e adaptadas para o movimento da cena. A galáxia M74 tem crédito **ESA/Hubble & NASA, R. Chandar**. O campo de Ofiúco tem crédito **ESO/Digitized Sky Survey 2**, com agradecimento a **Davide De Martin**. [M74](https://esahubble.org/images/potw2235a/) · [Ofiúco](https://www.eso.org/public/images/eso1604d/)
+
+## Acervo e mapa
+
+A web já permite editar astros, criar galáxias, associar ideias a mais de um grupo, converter em projeto, adicionar e concluir tarefas, arquivar e restaurar. A home da web e do Android usa fotografias astronômicas na cena de fundo. Os astros do acervo mantêm a arte da Oficina. No iOS, a primeira fatia cobre mapa das galáxias, lista, captura, busca, leitura de detalhes, conclusão de tarefas e importação e exportação. A base iOS cobre consulta, captura e tarefas. A edição completa de astros, fusão e desfazer estão na web e no Android.
+
+No mapa web, use a mãozinha ao lado de **Nova galáxia** para mover galáxias livremente. Dentro de uma galáxia ou em **Ideias avulsas**, ative a mãozinha junto aos controles do mapa para mover qualquer planeta ou ideia. Solte no espaço vazio ou use as setas com foco no objeto. Perto de uma borda, o objeto fica inteiro dentro do mapa. Com a mãozinha desligada, arraste um astro sobre outro para conectar. A corrente também permite selecionar os dois astros com toque ou teclado. As ligações e as posições acompanham o arquivo do universo.
+
+Abra um planeta e use **Textos → Novo texto** para guardar anotações, rascunhos e decisões em entradas com título. Na web, é possível escrever, editar e excluir textos e encontrá-los pela busca. O iOS exibe os textos e os preserva ao abrir e exportar um arquivo. A versão V4 do produto contempla a entrada de materiais externos como documentos, imagens, áudios e links.
+
+## Arquivo compartilhado
+
+O arquivo `*.oficina.json` tem `version`, `nextId`, `items`, `galaxies`, `links` e `resumeId` opcional. Ideias, projetos, tarefas, textos e galáxias têm IDs estáveis e únicos no documento. Um projeto pode pertencer a uma galáxia. Ideias podem aparecer em várias. As referências de origem e ligações são preservadas. A abertura valida versão, IDs, referências e limite de 8 MiB antes de substituir a sessão.
+
+A criação do primeiro texto muda o documento para o formato 2. Os leitores atuais abrem os formatos 1 e 2. Atualize juntos o frontend web e o backend no servidor antes de salvar textos no servidor. As versões antigas do app e do backend precisam de atualização para abrir arquivos do formato 2.
+
+A web servida pelo backend oferece opções explícitas de salvar, abrir e usar o MCP da conta remota após **Configurações → Vincular ao servidor**. O vínculo pode ser feito por um perfil local de cada navegador. O documento preserva o projeto de retomada e guarda `position` com `x` e `y` proporcionais à área disponível de cada galáxia movida. Os astros usam `mapPositions` para registrar uma posição independente por galáxia ou no mapa de ideias avulsas. Uma ideia de dois grupos pode ficar em pontos diferentes em cada um. As coordenadas acompanham o tamanho da janela. Arquivos anteriores e objetos novos usam a distribuição inicial até serem movidos. O iOS preserva as coordenadas ao importar e exportar. [Guia do backend e MCP](../backend/LEIA-ME.md)
+
+## Evolução para TypeScript
+
+O modelo e o leitor do documento já ficam em um arquivo próprio, com tipos JSDoc. A interface está separada do modelo. A migração pode começar no domínio e na validação, e avançar para os componentes de interface. O navegador continuará recebendo JavaScript gerado, com a mesma possibilidade de operação offline. Swift usa `Codable` com os mesmos nomes de campo e restrições do formato.
+
+## Desenvolvimento da home em React
+
+A home web e Android é montada por [frontend/src/home.jsx](../frontend/src/home.jsx). O Vite gera um script clássico, o CSS do Tailwind com prefixo `om` e os avisos de licença em [outputs/oficina-v3/home](../outputs/oficina-v3/home). Mantenha os arquivos gerados junto com os fontes para que abrir o HTML direto, servir pelo backend e montar o APK usem a mesma versão offline.
+
+Use Node.js 24 ou superior e rode a partir da raiz do repositório.
+
+```sh
+cd frontend
+npm ci
+npm run build
+npm test
+```
+
+O teste usa o Chrome instalado, perfis descartáveis e o HTML local. Para testar também o servidor de desenvolvimento, use `OFICINA_TEST_URL=http://127.0.0.1:8789/oficina/oficina-v3/ npm test` com o backend local em execução. Para desenvolver, `npm run dev` recompila a cada alteração. Recarregue a página para ver o resultado.
+
+O controlador em `oficina.js` fornece os dados do perfil, recebe comandos e desmonta a raiz React antes de mostrar outras telas. Os gestos continuam compartilhados com o mapa. O campo de estrelas e o giro das galáxias usam o ciclo de desenho do céu em `ceu.js`. As fotos continuam em Canvas 2D.
+
+## Galáxias e planetas em 3D
+
+Toque numa galáxia com a mãozinha desativada ou use Enter com foco no botão. A câmera se aproxima a partir da posição atual da galáxia. Esc ou Voltar no Android cancela a passagem. Ideias avulsas abre diretamente. Na região, os projetos têm anéis e um arco de progresso. Passe o ponteiro sobre os planetas para girá-los. O fundo da região é estático. Com movimento reduzido, o mapa mantém os modelos parados e abre a região sem a viagem. Sem WebGL 2, usa os desenhos 2D e a entrada direta.
+
+O [mapa 3D](../frontend/src/mapa3d.js) usa um único contexto para as galáxias e os planetas. Cada botão recebe a imagem do seu modelo para conservar o arrasto e a área de toque. Durante a aproximação, a câmera de perspectiva percorre a mesma [espiral de partículas](../frontend/src/galaxia.js) em tela cheia. A [superfície dos planetas](../frontend/src/planeta.js) usa coordenadas da esfera, com luz independente da rotação. O formato do universo e as posições em cada mapa permanecem iguais.
