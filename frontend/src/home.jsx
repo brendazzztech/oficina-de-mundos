@@ -25,10 +25,10 @@ function Arte({ motivo, cor }) {
 
 function BuracoNegro({ posicao }) {
   const valido = posicao && [posicao.x, posicao.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1);
-  const estilo = valido ? { '--abismo-x': posicao.x * 100 + '%', '--abismo-y': posicao.y * 100 + '%' } : undefined;
   return (
     <button type="button" className="atalho-abismo" data-cmd="archived"
-      data-arrastar-abismo="" data-abismo-home="" style={estilo}
+      data-arrastar-abismo="" data-abismo-home=""
+      data-posicao-x={valido ? posicao.x : undefined} data-posicao-y={valido ? posicao.y : undefined}
       aria-label="Buraco Negro, abrir arquivo" title="Buraco Negro · Abrir arquivo">
       <Arte motivo="abismo" cor={0} />
     </button>
@@ -37,7 +37,7 @@ function BuracoNegro({ posicao }) {
 
 function Creditos() {
   return (
-    <div className="credito-ceu om:absolute om:right-[0px] om:bottom-[17px] om:max-w-[min(76ch,67%)] om:text-right om:text-[10px] om:leading-[1.5] om:text-[#d0bed9]">
+    <div className="credito-ceu om:text-center om:text-[10px] om:leading-[1.5] om:text-[#d0bed9]">
       <a href="https://esahubble.org/images/potw2235a/" target="_blank" rel="noreferrer">ESA/Hubble &amp; NASA, R. Chandar</a>
       {' · '}
       <a href="https://www.eso.org/public/images/eso1604d/" target="_blank" rel="noreferrer">ESO/Digitized Sky Survey 2. Acknowledgement: Davide De Martin</a>
@@ -59,58 +59,44 @@ function Grupo({ id, nome, cor, posicao, quantidade }) {
   );
 }
 
-function Galaxias({ grupos, avulsas, icones, movendo }) {
-  return (
-    <section className="home-galaxias om:grid om:gap-[14px] om:pt-[18px] om:[border-top:1px_solid_#bdabef44]" aria-labelledby="galaxias-titulo">
-      <div className="home-subtitulo om:flex om:flex-wrap om:items-center om:justify-between om:min-h-[48px] om:gap-[12px]">
-        <h3 id="galaxias-titulo">Galáxias</h3>
-        <div className="acoes">
-          <Acao comando="newGalaxy" icone={icones.orbit} texto="Nova galáxia" />
-          {grupos.length > 0 && <Acao comando="moveMap" classe="controle-gesto" icone={icones.hand}
-            texto="Mover galáxias" somenteIcone pressionado={movendo} />}
-        </div>
-      </div>
-      {grupos.length || avulsas ? (
-        <div className="campo-orbitas mapa-livre" data-gesto="mover">
-          {grupos.map(grupo => <Grupo key={grupo.id} {...grupo} />)}
-          {avulsas > 0 && <Grupo id={0} nome="Ideias avulsas" cor={4} quantidade={avulsas} />}
-        </div>
-      ) : (
-        <div className="home-vazio om:flex om:flex-wrap om:items-center om:self-start om:justify-between om:gap-[12px] om:text-[#c5c2d5]">
-          <p>Organize suas ideias por assunto ou explore os exemplos.</p>
-          <Acao comando="examples" texto="Explorar exemplos" />
-        </div>
-      )}
-    </section>
-  );
-}
-
 function Home({ total, grupos, avulsas, retomar, abismo, icones, movendo }) {
-  const resumo = total || grupos.length
-    ? contar(total) + ' · ' + grupos.length + (grupos.length === 1 ? ' galáxia' : ' galáxias')
-    : 'Um lugar para criar e conectar seus mundos.';
+  const vazio = !total && !grupos.length;
+  const resumo = vazio ? 'Um lugar para criar e conectar seus mundos.'
+    : contar(total) + ' · ' + grupos.length + (grupos.length === 1 ? ' galáxia' : ' galáxias');
   return (
-    <>
-      <div className="home-cabecalho om:relative om:grid om:grid-cols-[minmax(0,565px)] om:items-center om:min-h-[clamp(430px,67dvh,680px)] om:pt-[40px] om:pb-[64px]">
-        <div className="home-intro om:relative om:z-[1] om:min-w-[0px]">
+    <section className="home-galaxias om:grid om:flex-1 om:min-w-[0px]" aria-labelledby="titulo">
+      <div className="campo-orbitas mapa-livre" data-gesto="mover" data-sistema="universo"
+        data-editar={movendo || undefined}>
+        <div className="home-cabecalho om:absolute om:text-center">
           <h2 id="titulo" tabIndex={-1}>Meu universo</h2>
           <p className="home-resumo">{resumo}</p>
-          <div className="acoes home-acoes om:mt-[23px]">
-            <Acao comando="estudio" icone={icones.edit} classe="primario" texto="Abrir Estúdio" />
-            <Acao comando="capture" icone={icones.plus} texto="Nova ideia" />
-          </div>
-          {retomar && (
-            <button type="button" className="retomar om:mt-[16px] om:wrap-anywhere" data-cmd="resume">
-              <span>Retomar de onde parei</span>
-              <small>{retomar}</small>
-            </button>
-          )}
+          {vazio && <Acao comando="examples" texto="Explorar exemplos" />}
         </div>
-        <Creditos />
+        {grupos.map(grupo => <Grupo key={grupo.id} {...grupo} />)}
+        {avulsas > 0 && <Grupo id={0} nome="Ideias avulsas" cor={4} quantidade={avulsas} />}
         <BuracoNegro posicao={abismo} />
       </div>
-      <Galaxias grupos={grupos} avulsas={avulsas} icones={icones} movendo={movendo} />
-    </>
+      <div className="acoes home-acoes">
+        {retomar && (
+          <button type="button" className="retomar" data-cmd="resume" title={retomar}>
+            <span>Retomar de onde parei</span>
+            <small>{retomar}</small>
+          </button>
+        )}
+        <Acao comando="estudio" icone={icones.edit} texto="Abrir Estúdio" />
+        <Acao comando="capture" icone={icones.plus} texto="Nova ideia" />
+        <Acao comando="newGalaxy" icone={icones.orbit} texto="Nova galáxia" classe="primario" />
+        <button type="button" data-cmd="pausarOrbitas" className="controle-gesto" aria-label="Pausar galáxias">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path className="pausar-curso" d="M5 4h5v16H5zM14 4h5v16h-5z" />
+            <path className="retomar-curso" d="M6 3l15 9-15 9z" />
+          </svg>
+        </button>
+        {grupos.length > 0 && <Acao comando="moveMap" classe="controle-gesto" icone={icones.hand}
+          texto="Mover galáxias" somenteIcone pressionado={movendo} />}
+      </div>
+      <Creditos />
+    </section>
   );
 }
 

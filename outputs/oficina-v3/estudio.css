@@ -3,14 +3,10 @@
 .na-home #mapa-conteudo { padding-top: 0; gap: 0; position: relative; z-index: 0; }
 .na-home #sky { z-index: 0; }
 .estrelas-3d { position: absolute; inset: 0; width: 100%; height: min(100%, 100dvh); pointer-events: none; }
-.home-intro h2 { color: #fbfaff; font-size: clamp(48px, 7.4vw, 106px); text-shadow: 0 6px 34px #03040bcf; }
-.home-resumo { color: #e5deee; max-width: 34ch; }
 .credito-ceu a { color: inherit; text-decoration-color: #d6c2e387; text-underline-offset: 3px; }
-.home-galaxias .campo-orbitas { padding-block: 8px; }
-.home-galaxias .orbita { overflow: hidden; }
 .na-home .home-galaxias .orbita canvas:not([data-modelo]) { animation: giro-galaxia 95s linear infinite paused; }
 .na-home .home-galaxias .orbita:nth-of-type(even) canvas { animation-direction: reverse; animation-duration: 125s; }
-.na-home [data-ceu-ativo] .home-galaxias .orbita canvas { animation-play-state: running; }
+.na-home [data-ceu-ativo] .home-galaxias:has([data-cmd=pausarOrbitas][aria-pressed=false]) .orbita canvas { animation-play-state: running; }
 @keyframes giro-galaxia { to { transform: rotate(1turn); } }
 
 .no-estudio { min-height: 100dvh; background: #11121b; }
@@ -84,13 +80,6 @@
   .estudio-layout { grid-template-columns: 206px minmax(0, 1fr); }
 }
 @media (max-width: 670px) {
-  .home-cabecalho { display: flex; align-items: flex-end; gap: 0; min-height: clamp(465px, 67dvh, 605px); padding-bottom: 67px; }
-  .home-intro { width: 100%; }
-  .home-intro h2 { font-size: clamp(39px, 12vw, 64px); }
-  .home-resumo { margin-top: 6px; }
-  .credito-ceu { left: 0; right: auto; max-width: 100%; text-align: left; bottom: 13px; font-size: 9px; }
-  .home-galaxias { padding-top: 12px; }
-  .home-subtitulo h3 { font-size: 20px; }
   .estudio-layout { display: flex; flex-direction: column; }
   .estudio-acervo { display: none; border-right: 0; border-bottom: 1px solid #bbb3d22e; padding: 15px 16px; }
   .estudio-acervo.aberto { display: flex; }
@@ -190,15 +179,6 @@
   #oficina #visualizacao button[aria-pressed=true] { background: #332644; color: #f0e5ff; }
   #oficina main { padding-bottom: var(--barra-inferior); }
   #oficina #aviso { bottom: calc(var(--barra-inferior) + 8px); }
-  .na-home #mapa-conteudo { padding-inline: 16px; padding-bottom: 19px; }
-  .home-cabecalho { min-height: clamp(354px, 54dvh, 484px); padding-bottom: 55px; }
-  .home-intro h2 { font-size: clamp(35px, 11vw, 58px); }
-  .home-resumo { font-size: 14px; }
-  .home-acoes { gap: 7px; margin-top: 16px; }
-  .home-acoes button { min-height: 46px; padding-inline: 10px; }
-  .credito-ceu { bottom: 10px; }
-  .home-galaxias .campo-orbitas { gap: 2px 9px; }
-  .home-galaxias .orbita strong { font-size: 17px; }
   #mapa-conteudo:has([data-destino-arquivo]) { gap: 16px; }
   #mapa-conteudo:has([data-destino-arquivo]) .titulo { gap: 10px; }
   .estudio-pagina, #lista, #detalhe { padding: 16px 16px 34px; }

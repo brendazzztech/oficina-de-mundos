@@ -1,16 +1,17 @@
 const volta = Math.PI * 2;
+const segundosUniverso = 65;
 const limitar = (n, max) => Math.max(0, Math.min(n, max));
 
-// Parametrização por comprimento de arco para manter os planetas separados
-// nas extremidades da elipse, inclusive em telas estreitas.
-function percurso(rx, ry, inclinacao) {
+// Distribui os astros pela distância percorrida, inclusive nas curvas em telas estreitas.
+function percurso(ponto) {
   const passos = 180;
   const distancias = [0];
+  let [x, y] = ponto(0);
   for (let i = 1; i <= passos; i++) {
-    const a = (i - .5) * volta / passos;
-    const dx = -rx * Math.sin(a);
-    const dy = ry * Math.cos(a) + inclinacao * dx;
-    distancias.push(distancias[i - 1] + Math.hypot(dx, dy));
+    const [px, py] = ponto(i * volta / passos);
+    distancias.push(distancias[i - 1] + Math.hypot(px - x, py - y));
+    x = px;
+    y = py;
   }
   return fase => {
     const d = (fase - Math.floor(fase)) * distancias[passos];
@@ -25,22 +26,109 @@ function percurso(rx, ry, inclinacao) {
   };
 }
 
-export function criarOrbitas({ reduzido, ocupado, desenharFios }) {
-  let campo, astros = [], tempo, quadro, anterior, apontando, pausa = false;
+// Um percurso por todo o céu. As distâncias incluem a área das legendas.
+function caminhosDoUniverso(campo, astros, tempo) {
+  const { clientWidth: largura, clientHeight: altura } = campo;
+  const { offsetWidth: w, offsetHeight: h } = astros[0];
+  const rx = Math.max(1, largura - w) / (2 * w);
+  const ry = Math.max(1, altura - h) / (2 * h);
+  const inclinacao = Math.min(.30, .1 + Math.max(0, rx - 1.3) * .55);
+  const curva = n => n * (1.4 - .4 * n * n);
+  const angulo = percurso(a => [rx * curva(Math.cos(a)), ry * curva(Math.sin(a - inclinacao))]);
+  // Reserva o trecho mais próximo do disco salvo antes de distribuir as galáxias.
+  // Uma única escolha por sessão evita saltos no redimensionamento e na volta.
+  if (tempo.partida === undefined) {
+    tempo.partida = .725;
+    const indice = astros.findIndex(b => b.hasAttribute('data-abismo-home'));
+    const disco = astros[indice];
+    if (disco?.dataset.posicaoX !== undefined) {
+      const dx = (disco.dataset.posicaoX - .5) * largura;
+      const dy = (disco.dataset.posicaoY - .5) * altura;
+      let menor = Infinity;
+      for (let i = 0; i < 120; i++) {
+        const a = angulo(i / 120);
+        const distancia = Math.hypot(dx - rx * w * curva(Math.cos(a)), dy - ry * h * curva(Math.sin(a - inclinacao)));
+        if (distancia >= menor) continue;
+        menor = distancia;
+        tempo.partida = i / 120 - indice / astros.length;
+      }
+    }
+  }
+  return astros.map((botao, i) => {
+    const abismo = botao.hasAttribute('data-abismo-home');
+    const maxX = largura - botao.offsetWidth, maxY = altura - botao.offsetHeight;
+    const partida = tempo.partida + i / astros.length;
+    const { posicaoX, posicaoY, mapaId } = botao.dataset;
+    const referencia = tempo.soltos.get(abismo ? 'abismo' : mapaId) ?? 0;
+    // O Buraco Negro guarda o centro do disco. As galáxias guardam o canto do botão.
+    const meioX = botao.offsetWidth / 2, meioY = botao.offsetHeight / 2;
+    const origemX = abismo ? posicaoX * largura - meioX : posicaoX * maxX;
+    const origemY = abismo ? posicaoY * altura - meioY : posicaoY * maxY;
+    return {
+      botao, maxX, maxY, abismo, meioX, meioY,
+      ponto(fase) {
+        const pulso = fase * volta + i * 2.4;
+        const a = angulo(partida + fase + .004 * Math.sin(pulso));
+        const raio = abismo ? .955 + .04 * Math.cos(pulso * 2) : .96 + .03 * Math.cos(pulso);
+        const x = maxX / 2 * (1 + raio * curva(Math.cos(a)));
+        const y = maxY / 2 * (1 + raio * curva(Math.sin(a - inclinacao)));
+        const profundidade = Math.sin(pulso + .7);
+        if (posicaoX === undefined) return { x, y, profundidade };
+        // Ao soltar, sai suavemente do ponto salvo e retoma o percurso completo.
+        const t = limitar((fase - referencia) * 4, 1);
+        const f = t * t * (3 - 2 * t);
+        return { x: origemX + (x - origemX) * f, y: origemY + (y - origemY) * f, profundidade };
+      },
+    };
+  });
+}
+
+// Dentro da galáxia, o disco se move no espaço interno das órbitas.
+// Só um gesto explícito de arrasto pode acionar o arquivamento.
+function caminhoDoDisco(botao, tempo, w, h, cx, cy) {
+  const meioX = botao.offsetWidth / 2, meioY = botao.offsetHeight / 2;
+  const maxX = w - meioX * 2, maxY = h - meioY * 2;
+  const { posicaoX, posicaoY } = botao.dataset;
+  const x = limitar((posicaoX === undefined ? cx : posicaoX * w) - meioX, maxX);
+  const y = limitar((posicaoY === undefined ? cy : posicaoY * h) - meioY, maxY);
+  const referencia = tempo.soltos.get('abismo') ?? 0;
+  return {
+    botao, abismo: true, meioX, meioY, maxX, maxY,
+    ponto(fase) {
+      const a = (fase - referencia) * volta;
+      return {
+        x: x + Math.min(x, maxX - x, w * .105) * Math.sin(a),
+        y: y - Math.min(y, maxY - y, h * .064) * Math.sin(a * 2),
+      };
+    },
+  };
+}
+
+export function criarOrbitas({ reduzido, ocupado, desenharFios, animarDisco }) {
+  let campo, astros = [], tempo, quadro, anterior, apontando, universo;
   const relogios = new Map();
   let trajetorias = [];
 
   function posicionar() {
-    for (const { botao, ponto, maxX, maxY } of trajetorias) {
+    for (const { botao, ponto, maxX, maxY, abismo, meioX, meioY } of trajetorias) {
       const { x, y, profundidade } = ponto(tempo.fase);
+      if (abismo) {
+        botao.style.setProperty('--abismo-x', (limitar(x, maxX) + meioX) + 'px');
+        botao.style.setProperty('--abismo-y', (limitar(y, maxY) + meioY) + 'px');
+        continue;
+      }
       botao.style.transform = 'translate3d(' + limitar(x, maxX) + 'px,' + limitar(y, maxY) + 'px,0)';
       botao.style.setProperty('--escala-astro', (1 + profundidade * .115).toFixed(3));
     }
-    desenharFios();
+    if (!universo) desenharFios();
   }
 
   function medir() {
     if (!campo || !astros.length || !campo.clientWidth) return;
+    if (universo) {
+      trajetorias = caminhosDoUniverso(campo, astros, tempo);
+      return posicionar();
+    }
     const w = campo.clientWidth, h = campo.clientHeight;
     const maxX = w - astros[0].offsetWidth, maxY = h - astros[0].offsetHeight;
     const cx = w / 2, cy = maxY / 2 + astros[0].querySelector('canvas').offsetHeight / 2;
@@ -49,8 +137,8 @@ export function criarOrbitas({ reduzido, ocupado, desenharFios }) {
     const ry = Math.max(1, maxY / 2 - 6);
     const inclinacao = -.18 * ry / rx;
     const raioY = ry * Math.sqrt(1 - .18 ** 2);
-    const angulo = percurso(rx, raioY, inclinacao);
-    const interno = w < 500 ? .87 : .73;
+    const angulo = percurso(a => [rx * Math.cos(a), raioY * Math.sin(a) + inclinacao * rx * Math.cos(a)]);
+    const interno = Math.max(w < 500 ? .87 : .73, Math.min(.92, 137 / ry));
     const curvas = new Set();
     trajetorias = astros.map((botao, i) => {
       const { posicaoX, posicaoY, mapaId } = botao.dataset;
@@ -85,6 +173,8 @@ export function criarOrbitas({ reduzido, ocupado, desenharFios }) {
         },
       };
     });
+    const disco = campo.querySelector('[data-destino-arquivo]');
+    trajetorias.push(caminhoDoDisco(disco, tempo, w, h, cx, cy));
     const trilhas = campo.querySelector('.trilhas');
     trilhas.innerHTML = [...curvas].map(matriz =>
       '<circle r="1" vector-effect="non-scaling-stroke" transform="matrix(' + matriz + ')"/>').join('');
@@ -92,14 +182,19 @@ export function criarOrbitas({ reduzido, ocupado, desenharFios }) {
   }
 
   function animar(agora) {
-    if (!campo || document.hidden || reduzido() || pausa) return;
+    if (!campo || document.hidden || reduzido() || tempo.pausa) return;
     quadro = requestAnimationFrame(animar);
     if (agora - anterior < 30) return;
     const dt = Math.min(70, agora - anterior);
     anterior = agora;
-    if (ocupado() || apontando || campo.matches(':has(.orbita:focus-visible)') ||
+    if (ocupado() || apontando || campo.matches(':has(.orbita:focus-visible, .atalho-abismo:focus-visible)') ||
         document.querySelector('dialog[open]')) return;
-    tempo.fase += dt / Math.max(44000, astros.length * 7600);
+    tempo.fase += dt / (universo ? segundosUniverso * 1000 : Math.max(44000, astros.length * 7600));
+    tempo.segundos += dt / 1000;
+    if (tempo.segundos - tempo.ultimoGiro >= .08) {
+      tempo.ultimoGiro = tempo.segundos;
+      animarDisco(campo.querySelector('[data-modelo=abismo]'), tempo.segundos);
+    }
     posicionar();
   }
 
@@ -107,8 +202,9 @@ export function criarOrbitas({ reduzido, ocupado, desenharFios }) {
     cancelAnimationFrame(quadro);
     if (!campo) return;
     const controle = campo.parentElement.querySelector('[data-cmd=pausarOrbitas]');
+    const { pausa } = tempo;
     controle.hidden = reduzido();
-    controle.title = pausa ? 'Retomar órbitas' : 'Pausar órbitas';
+    controle.title = (pausa ? 'Retomar ' : 'Pausar ') + (universo ? 'galáxias' : 'órbitas');
     controle.setAttribute('aria-label', controle.title);
     controle.setAttribute('aria-pressed', String(pausa));
     anterior = performance.now();
@@ -120,16 +216,21 @@ export function criarOrbitas({ reduzido, ocupado, desenharFios }) {
     campo = novo;
     trajetorias = [];
     apontando = null;
-    astros = campo ? [...campo.querySelectorAll('.orbita')] : [];
+    astros = campo ? [...campo.querySelectorAll('.orbita, [data-abismo-home]')] : [];
     if (!campo) return;
     const chave = campo.dataset.sistema;
-    if (!relogios.has(chave)) relogios.set(chave, { fase: 0, soltos: new Map() });
+    universo = chave === 'universo';
+    if (!relogios.has(chave)) relogios.set(chave, { fase: 0, segundos: 0, ultimoGiro: 0, pausa: false, soltos: new Map() });
     tempo = relogios.get(chave);
-    const compacto = astros.length > 5;
-    campo.classList.toggle('compacto', compacto);
-    campo.style.setProperty('--altura-sistema', Math.max(392, astros.length * (compacto ? 78 : 89)) + 'px');
+    if (universo) {
+      campo.style.setProperty('--extras', Math.max(0, astros.length - 5));
+    } else {
+      const compacto = astros.length > 5;
+      campo.classList.toggle('compacto', compacto);
+      campo.style.setProperty('--altura-sistema', astros.length * (compacto ? 78 : 89) + 'px');
+    }
     campo.onpointermove = e => {
-      if (e.pointerType === 'mouse') apontando = e.target.closest('.orbita');
+      if (e.pointerType === 'mouse') apontando = e.target.closest('.orbita, .atalho-abismo');
     };
     campo.onpointerleave = () => { apontando = null; };
     sincronizar();
@@ -140,8 +241,9 @@ export function criarOrbitas({ reduzido, ocupado, desenharFios }) {
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', sincronizar);
   return {
     atualizar, medir,
-    alternar() { pausa = !pausa; sincronizar(); },
+    segundos(scope) { return relogios.get(String(scope ?? 'universo'))?.segundos ?? 0; },
+    alternar() { tempo.pausa = !tempo.pausa; sincronizar(); },
     soltar(id) { if (campo) tempo.soltos.set(String(id), tempo.fase); },
-    limpar() { atualizar(null); relogios.clear(); pausa = false; },
+    limpar() { atualizar(null); relogios.clear(); },
   };
 }

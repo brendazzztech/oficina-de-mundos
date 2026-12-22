@@ -17,7 +17,7 @@ function ceuDaHome(mapa, canvas, girarGalaxias) {
   }));
   const particulas = Array.from({ length: 92 }, () => [sorte() * TAU, .34 + sorte(), sorte()]);
   const ponteiro = { x: 0, y: 0, alvoX: 0, alvoY: 0, pressao: 0, tocando: false };
-  let campo3D;
+  let campo3D, comGalaxias = false;
   let ativo = false, pausado = false, frame = 0, largura = 0, altura = 0;
   let inicio = 0, ultimo = 0, ultimora = 0, lentos = 0, economizar = false;
   const leve = () => pequeno.matches || navigator.connection?.saveData ||
@@ -163,15 +163,15 @@ function ceuDaHome(mapa, canvas, girarGalaxias) {
     const reduzido = movimentoReduzido();
     const tempo = reduzido ? 0 : instante / 1000;
     const movel = pequeno.matches;
-    const x = largura * (movel ? .52 : .73) + ponteiro.x * 26;
-    const y = altura * (movel ? .25 : .37) + ponteiro.y * 20;
+    const x = largura * (comGalaxias ? .78 : movel ? .52 : .73) + ponteiro.x * 26;
+    const y = altura * (comGalaxias ? .13 : movel ? .25 : .37) + ponteiro.y * 20;
     nebulosidade(tempo);
     desenharEspiral(x, y, Math.min(largura * (movel ? .67 : .40), altura * .76),
-      -.27, tempo * .051 + .38, movel ? .72 : .74, .95);
+      -.27, tempo * .051 + .38, movel ? .72 : .74, comGalaxias ? .57 : .95);
     if (!economizar) desenharEspiral(largura * (movel ? .13 : .12) - ponteiro.x * 16, altura * .16,
       Math.min(largura * .12, 136), -.64, -.055 * tempo, .41, .57);
     if (!campo3D?.desenhar(tempo, ponteiro)) desenharEstrelas(tempo, reduzido);
-    if (!reduzido) bolhas(tempo);
+    if (!reduzido && !comGalaxias) bolhas(tempo);
     const t = (instante - inicio) / 960;
     if (!reduzido && inicio && t >= 0 && t < 1) {
       const limite = leve() || economizar ? 24 : particulas.length;
@@ -199,7 +199,7 @@ function ceuDaHome(mapa, canvas, girarGalaxias) {
       ponteiro.y += (ponteiro.alvoY - ponteiro.y) * .12;
       ponteiro.pressao += (Number(ponteiro.tocando) - ponteiro.pressao) * .18;
       desenhar(agora);
-      girarGalaxias(agora / 1000, ponteiro);
+      girarGalaxias(ponteiro);
     }
     frame = requestAnimationFrame(animar);
   }
@@ -253,8 +253,9 @@ function ceuDaHome(mapa, canvas, girarGalaxias) {
   pequeno.addEventListener('change', sincronizar);
 
   return {
-    mostrar(visivel) {
-      if (visivel === ativo) return;
+    mostrar(visivel, galaxias = false) {
+      if (visivel === ativo && comGalaxias === galaxias) return;
+      comGalaxias = galaxias;
       ativo = visivel;
       canvas.hidden = !visivel;
       sincronizar();

@@ -9,6 +9,7 @@ dialog.voo-galaxia, .fim-voo {
   width: 100%; height: 100%; max-width: none; max-height: none; overflow: hidden;
 }
 dialog.voo-galaxia::backdrop { background: transparent; }
+dialog.voo-volta[open] { animation: none; }
 .voo-galaxia canvas { display: block; width: 100%; height: 100%; }
 .fim-voo { background: #050511; z-index: 20; pointer-events: none; }
 html:has(.voo-galaxia[open]) { overflow: hidden; }
@@ -37,7 +38,7 @@ html:has(.voo-galaxia[open]) { overflow: hidden; }
 
 /* A trilha passa pelo centro do desenho. O nome permanece na horizontal. */
 .na-galaxia .campo-orbitas[data-sistema] {
-  display: block; padding: 0; min-height: var(--altura-sistema, 392px);
+  display: block; padding: 0; min-height: max(490px, var(--altura-sistema));
   --largura-astro: clamp(118px, 23%, 192px);
 }
 .na-galaxia [data-sistema] .orbita {
@@ -63,10 +64,83 @@ html:has(.voo-galaxia[open]) { overflow: hidden; }
   fill: none; stroke: color-mix(in srgb, var(--tom-galaxia) 36%, transparent);
   stroke-width: 1;
 }
-[data-sistema]::before {
+.na-galaxia [data-sistema]::before {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse closest-side at 50% var(--centro-y),
     #ff9a542b, #ea749807 52%, transparent 95%);
+}
+
+/* O mapa usa toda a área livre entre a navegação e os comandos. */
+#oficina.na-home { display: flex; flex-direction: column; min-height: 100dvh; }
+.na-home main { display: flex; flex: 1; flex-direction: column; }
+#oficina.na-home #mapa { flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr); }
+#oficina.na-home #mapa-conteudo { width: 100%; padding: 0; min-width: 0; }
+.na-home .home-galaxias { grid-template-rows: 1fr auto auto; }
+.na-home .home-galaxias [data-sistema] {
+  display: block; padding: 0; overflow: clip; min-height: calc(490px + var(--extras, 0) * 158px);
+  --tamanho: clamp(140px, min(19vw, 24dvh), 248px);
+}
+.na-home .home-cabecalho {
+  top: 50%; left: 50%; translate: -50% -50%;
+  pointer-events: none; text-shadow: 0 2px 20px #040312;
+}
+.na-home .home-cabecalho h2 {
+  font-size: clamp(30px, 4.4vw, 76px); letter-spacing: -.045em; font-weight: 800;
+}
+.na-home .home-resumo { color: #d6cce6; margin: 7px auto 0; font-size: clamp(14px, 1.35vw, 18px); }
+.na-home [data-cmd=examples] { margin-top: 18px; pointer-events: auto; }
+.na-home .home-acoes {
+  justify-content: center; margin: 8px auto 0; width: 100%; min-width: 0; padding: 0 12px;
+}
+.na-home .home-acoes .retomar {
+  margin-right: 10px; min-width: 0; width: min(23vw, 280px); padding: 4px 12px; font-size: 13px;
+}
+.na-home .home-acoes .retomar small { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.na-home .credito-ceu { padding: 10px 14px 12px; text-align: center; color: #bcb2d1; }
+.na-home .home-galaxias [data-sistema] .orbita {
+  position: absolute; left: 0; top: 0; width: var(--tamanho);
+  padding: 0; border: 0; transition: none; overflow: visible; text-shadow: 0 1px 6px #040415;
+}
+.na-home .home-galaxias [data-sistema] .orbita canvas {
+  width: 100%; max-width: none; scale: var(--escala-astro); transform-origin: center 68%;
+}
+.na-home [data-sistema] .orbita strong {
+  width: 100%; font-size: clamp(17px, 1.9vw, 23px); white-space: nowrap; text-overflow: ellipsis; overflow: hidden;
+}
+.na-home [data-sistema] .orbita small { font-size: 13px; margin-top: 3px; }
+.na-home .home-galaxias [data-abismo-home] {
+  --abismo-largura: var(--tamanho);
+  left: var(--abismo-x, 50%); top: var(--abismo-y, 50%);
+  filter: drop-shadow(0 0 12px #ff662237);
+}
+#mapa .atalho-abismo canvas { transition: filter .2s; }
+#mapa .atalho-abismo:is(:hover,:focus-visible,.abismo-em-uso) canvas {
+  filter: brightness(1.3) drop-shadow(0 0 12px #ff864097);
+}
+@media (max-width: 880px) {
+  .na-home .home-acoes button:not(.retomar):not(.primario) span { display: none; }
+  .na-home .home-acoes button:not(.retomar):not(.primario) { width: 44px; padding-inline: 0; }
+  .na-home .home-acoes .retomar { width: 30vw; }
+}
+@media (max-width: 670px) {
+  .na-home .home-galaxias [data-sistema] {
+    --tamanho: clamp(92px, 27vw, 124px); min-height: calc(440px + var(--extras, 0) * 124px);
+  }
+  .na-home .home-cabecalho { width: 38%; }
+  .na-home .home-cabecalho h2 { font-size: clamp(22px, 6.6vw, 32px); text-wrap: balance; }
+  .na-home .home-resumo { font-size: 12px; text-wrap: balance; }
+  .na-home .home-acoes { flex-wrap: wrap; gap: 6px; padding: 0 6px; }
+  .na-home .home-acoes .retomar {
+    width: 96%; max-width: 380px; margin: 0 max(2%, (100% - 380px) / 2);
+    display: flex; justify-content: start; align-items: center; gap: 10px; min-height: 44px;
+  }
+  .na-home .home-acoes .retomar span { flex-shrink: 0; }
+  .na-home .home-acoes .primario { font-size: 13px; padding-inline: 9px; }
+  .na-home [data-sistema] .orbita strong { font-size: clamp(13px, 3.85vw, 16px); }
+  .na-home .credito-ceu { font-size: 9px; padding-block: 7px; }
+}
+@media (max-width: 350px) {
+  .na-home .home-acoes .primario svg { display: none; }
 }
 .na-galaxia .campo-orbitas[data-sistema].compacto { --largura-astro: clamp(98px, 20%, 145px); }
 [data-cmd=pausarOrbitas][aria-pressed=false] .retomar-curso,
@@ -77,7 +151,7 @@ html:has(.voo-galaxia[open]) { overflow: hidden; }
   .na-galaxia .titulo:has([data-cmd=pausarOrbitas]) .acoes { width: 100%; }
   .na-galaxia .titulo:has([data-cmd=pausarOrbitas]) [data-cmd=mapa] { margin-left: auto; width: 44px; }
   .na-galaxia .titulo:has([data-cmd=pausarOrbitas]) [data-cmd=mapa] span { display: none; }
-  .na-galaxia .campo-orbitas[data-sistema] { --largura-astro: clamp(112px, 34%, 152px); }
+  .na-galaxia .campo-orbitas[data-sistema] { min-height: max(410px, var(--altura-sistema)); --largura-astro: clamp(112px, 34%, 152px); }
 }
 .voo-planeta::before {
   content: ""; position: absolute; inset: 0; opacity: var(--luz, 0);

@@ -7,6 +7,7 @@
   let modoMover = false, modoConectar = false, origemConexao = null, focoConexao = null;
   let modoLente = false, inspecionado = null;
   let detalheAtual = null, retornoDetalhe = null, pesquisa = '', filtroGalaxia = '', arteAbismo;
+  let retornoUniverso = null;
   let onSubmit = null, toastTimer, desfazer, fecharAnimacao;
   let perfil = null, filaLocal = Promise.resolve(), pendenciasLocais = 0, erroLocal = false;
   let submetendo = false, titularImportacao = null;
@@ -14,7 +15,8 @@
   const panel = $('#painel');
   const maps = $('#mapa-conteudo');
   let mapa3D, ultimoGiro = 0;
-  const ceu = ceuDaHome($('#mapa'), $('#sky'), (tempo, ponteiro) => {
+  const ceu = ceuDaHome($('#mapa'), $('#sky'), ponteiro => {
+    const tempo = gestos.orbitas.segundos(null);
     if (!mapa3D || tempo - ultimoGiro < .08) return;
     ultimoGiro = tempo;
     for (const arte of maps.querySelectorAll('[data-modelo=espiral]')) {
@@ -47,7 +49,7 @@
   const gestos = gestosDoMapa(maps, {
     mover: moverNoMapa, conectar: criarConexao, vizinhos: vizinhosNoMapa, investigar,
     arquivar: (id) => mudarArquivo(objeto(universe, id), true),
-    soltarAbismo,
+    soltarAbismo, animarDisco: (arte, tempo) => { if (arte) mapa3D?.girar(arte, 0, tempo); },
   });
 
   // Fora da home, o planeta só gira quando há interação direta.
@@ -70,6 +72,8 @@
       c.resetTransform();
       c.clearRect(0, 0, element.width, element.height);
       if (element.dataset.motivo === 'abismo') {
+        if (mapa3D?.pintar(element, '#ff842e', 0, gestos.orbitas.segundos(scope))) continue;
+        delete element.dataset.modelo;
         c.drawImage(arteDoAbismo(), 0, 0, element.width, element.height);
         continue;
       }
@@ -77,7 +81,7 @@
       const astro = objeto(universe, Number(element.dataset.astro));
       if (mapa3D && element.closest('.orbita, .cabecalho-astro')) {
         const progresso = astro?.tasks.length ? astro.tasks.filter(t => t.done).length / astro.tasks.length : 0;
-        if (mapa3D.pintar(element, palette[color], progresso)) continue;
+        if (mapa3D.pintar(element, palette[color], progresso, gestos.orbitas.segundos(scope))) continue;
         delete element.dataset.modelo;
       }
       c.scale(element.width / 420, element.height / 282);
@@ -111,7 +115,7 @@
   function botaoBuracoNegro() {
     const ponto = posicoesAbismo[scope];
     const posicao = ponto && [ponto.x, ponto.y].every((n) => Number.isFinite(n) && n >= 0 && n <= 1)
-      ? ' style="--abismo-x:' + ponto.x * 100 + '%;--abismo-y:' + ponto.y * 100 + '%"' : '';
+      ? ' style="--abismo-x:' + ponto.x * 100 + '%;--abismo-y:' + ponto.y * 100 + '%"' + posicaoAttrs(ponto) : '';
     return '<button type="button" class="atalho-abismo" data-cmd="archived" data-arrastar-abismo' +
       ' data-destino-arquivo' + posicao +
       ' aria-label="Buraco Negro, abrir arquivo" title="' +
@@ -189,6 +193,7 @@
     gestos.orbitas.limpar();
     mapa3D?.dispose();
     mapa3D = null;
+    ultimoGiro = 0;
     app.hidden = true;
     ceu.mostrar(false);
     homeReact.desmontar();
@@ -201,7 +206,7 @@
     desfazer = null;
     universe = novoUniverso();
     posicoesAbismo = {};
-    detalheAtual = retornoDetalhe = null;
+    detalheAtual = retornoDetalhe = retornoUniverso = null;
     pesquisa = filtroGalaxia = '';
     revisaoServidor = alteracao = 0;
     dirty = false;
@@ -267,8 +272,13 @@
     sair();
     $('#erro-entrada').textContent = 'O perfil foi alterado em outra aba. Entre novamente.';
   });
-  function show(viewName, region = null, focusHeading = false) {
+  let retornoAbismo = null;
+  function show(viewName, region = null, focusHeading = false, origemArquivo = null) {
+    retornoAbismo = origemArquivo;
     const mudou = viewName !== view || region !== scope;
+    if (mudou && viewName === 'mapa') {
+      retornoUniverso = view === 'mapa' && scope === null && region > 0 ? { scrollY } : null;
+    }
     if (view === 'estudio') estudio.flush();
     view = viewName;
     scope = region;
@@ -299,6 +309,62 @@
     return maps.querySelector('[data-mapa-id="' + id + '"]');
   }
 
+  function voltarComCamera(prepararMapa) {
+    // Dissolve a tela anterior sobre o primeiro quadro do recuo, sem expor o mapa antes da hora.
+    if (mapa3D && !movimentoReduzido() && document.startViewTransition) {
+      document.startViewTransition(prepararMapa);
+    } else prepararMapa();
+  }
+
+  // Mede o astro depois de remontar o mapa e restaurar a rolagem, antes da próxima pintura.
+  function revelarAstro(astro, retorno) {
+    if (!astro) return $('#titulo').focus({ preventScroll: true });
+    if (retorno) window.scrollTo(0, retorno.scrollY);
+    astro.focus({ preventScroll: true });
+    const caixa = astro.getBoundingClientRect();
+    const barra = $('#visualizacao');
+    const limite = getComputedStyle(barra).position === 'fixed' ? barra.getBoundingClientRect().top : innerHeight;
+    if (caixa.top < 0 || caixa.bottom > limite) {
+      astro.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+    mapa3D?.afastar(astro.querySelector('canvas'));
+  }
+
+  function voltarDoArquivo() {
+    const retorno = retornoAbismo;
+    voltarComCamera(() => {
+      show('mapa', retorno.scope);
+      revelarAstro(maps.querySelector('[data-arrastar-abismo]'), retorno);
+    });
+  }
+
+  function voltarAoUniverso() {
+    if (view === 'arquivo' && retornoAbismo?.scope === null) return voltarDoArquivo();
+    if (view !== 'mapa' || !scope) return show('mapa', null, true);
+    const galaxia = scope;
+    const retorno = retornoUniverso;
+    voltarComCamera(() => {
+      show('mapa');
+      revelarAstro(marcadorNoMapa(galaxia), retorno);
+    });
+  }
+
+  function voltarDoDetalhe() {
+    function restaurar() {
+      ({ view, scope, modoLente, inspecionado, focoConexao, modoMover, modoConectar, origemConexao } = retornoDetalhe);
+      render();
+    }
+    if (retornoDetalhe.view === 'mapa' && retornoDetalhe.scope !== null) {
+      return voltarComCamera(() => {
+        restaurar();
+        revelarAstro(marcadorNoMapa(detalheAtual), retornoDetalhe);
+      });
+    }
+    restaurar();
+    (document.querySelector('section:not([hidden]) [data-cmd="detail:' + detalheAtual + '"]') ||
+      $(view === 'mapa' ? '#titulo' : '#lista-titulo')).focus();
+  }
+
   function pulsarAstro(id) {
     if (movimentoReduzido()) return;
     const astro = marcadorNoMapa(id);
@@ -319,6 +385,7 @@
       gestos.orbitas.soltar(id);
       posicionarAstro(astro, scope, position);
     }
+    gestos.orbitas.soltar(id);
     update();
     marcadorNoMapa(id)?.focus({ preventScroll: true });
     if (alvo) pulsarAstro(alvo);
@@ -452,7 +519,7 @@
     }
     $('#mapa').hidden = view !== 'mapa';
     if (!home) homeReact.desmontar();
-    ceu.mostrar(home);
+    ceu.mostrar(home, home && universe.galaxies.length > 0);
     resultList.hidden = !['lista', 'busca', 'arquivo'].includes(view);
     detalhe.hidden = view !== 'detalhe';
     areaEstudio.hidden = view !== 'estudio';
@@ -513,7 +580,7 @@
   function detail(o, taskId) {
     if (!o) return;
     if (view !== 'detalhe') {
-      retornoDetalhe = { view, scope, modoLente, inspecionado, focoConexao, modoMover, modoConectar, origemConexao };
+      retornoDetalhe = { view, scope, scrollY, modoLente, inspecionado, focoConexao, modoMover, modoConectar, origemConexao };
     }
     if (panel.open) closePanel();
     if (o.kind === 'project' && !o.archived && universe.resumeId !== o.id) {
@@ -679,10 +746,12 @@
   function soltarAbismo(ponto, ids) {
     if (view !== 'mapa') return;
     posicoesAbismo[scope ?? 'home'] = ponto;
+    gestos.orbitas.soltar('abismo');
     const engolidos = new Set(ids);
     const astros = ids.length ? inScope().filter(({ id }) => engolidos.has(id)) : [];
     if (!astros.length) {
       salvarLocal();
+      render();
       return;
     }
     const documento = universe;
@@ -708,7 +777,8 @@
 
   function renderLista() {
     if (view === 'arquivo') {
-      resultList.innerHTML = '<div class="cabecalho-astro"><div class="pilha"><h2 id="lista-titulo" tabindex="-1">Arquivo de astros</h2>' +
+      resultList.innerHTML = (retornoAbismo ? '<div>' + button('voltarArquivo', 'back', 'Voltar') + '</div>' : '') +
+        '<div class="cabecalho-astro"><div class="pilha"><h2 id="lista-titulo" tabindex="-1">Arquivo de astros</h2>' +
         '<p class="suave">Abra um astro arquivado para restaurá-lo.</p></div><div class="arte-arquivo">' +
         '<canvas id="abismo" width="420" height="282" aria-hidden="true"></canvas></div></div>' +
         '<div class="resultados">' + (universe.items.filter((o) => o.archived).map((o) => row(o, 'Arquivado')).join('') ||
@@ -821,6 +891,7 @@
     estudio.flush();
     if (acervo) estudio.carregar(acervo);
     gestos.orbitas.limpar();
+    ultimoGiro = 0;
     universe = next;
     desfazer = null;
     revisaoServidor = revisao;
@@ -1106,9 +1177,9 @@
         show('estudio');
         estudio.abrirPagina(id);
         break;
-      case 'mapa':
+      case 'mapa': voltarAoUniverso(); break;
       case 'lista':
-        if (command === 'lista' && view !== 'lista') {
+        if (view !== 'lista') {
           pesquisa = '';
           filtroGalaxia = view === 'mapa' && scope !== null ? String(scope) : '';
         }
@@ -1187,12 +1258,7 @@
         } else detail(o, Number(task));
         break;
       case 'investigate': detail(o); break;
-      case 'backDetail':
-        ({ view, scope, modoLente, inspecionado, focoConexao, modoMover, modoConectar, origemConexao } = retornoDetalhe);
-        render();
-        (document.querySelector('section:not([hidden]) [data-cmd="detail:' + detalheAtual + '"]') ||
-          $(view === 'mapa' ? '#titulo' : '#lista-titulo')).focus();
-        break;
+      case 'backDetail': voltarDoDetalhe(); break;
       case 'nextTask': $('#tarefa-' + id + ' input')?.focus(); break;
       case 'locate': {
         const regiao = universe.galaxies.find((g) => g.id === scope && g.members.includes(o.id)) ||
@@ -1231,9 +1297,15 @@
       case 'saveServer': operarServidor(true); break;
       case 'openServer': operarServidor(false); break;
       case 'integrations': abrirIntegracoes(); break;
+      case 'voltarArquivo': voltarDoArquivo(); break;
       case 'archived':
         closePanel();
-        show('arquivo', null, true);
+        if (target.matches('[data-arrastar-abismo]')) {
+          const retorno = { scrollY, scope };
+          const entrar = () => show('arquivo', null, true, retorno);
+          if (mapa3D) mapa3D.aproximar(target.querySelector('canvas'), entrar);
+          else entrar();
+        } else show('arquivo', null, true);
         break;
       case 'open':
         if (appAndroid) {
@@ -1293,8 +1365,9 @@
     if ($('#recuperacao').open) { $('#recuperacao').close(); return true; }
     if (panel.open) { if (!submetendo) closePanel(true); return true; }
     if (!perfil) return false;
-    if (view === 'detalhe') $('[data-cmd=backDetail]').click();
-    else if (view !== 'mapa' || scope !== null) show('mapa', null, true);
+    if (view === 'detalhe') voltarDoDetalhe();
+    else if (view === 'arquivo' && retornoAbismo) voltarDoArquivo();
+    else if (view !== 'mapa' || scope !== null) voltarAoUniverso();
     else void sairDoPerfil();
     return true;
   };

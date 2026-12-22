@@ -78,6 +78,15 @@ O controlador em `oficina.js` fornece os dados do perfil, recebe comandos e desm
 
 ## Galáxias e planetas em 3D
 
-Toque numa galáxia com a mãozinha desativada ou use Enter com foco no botão. A câmera se aproxima a partir da posição atual da galáxia. Esc ou Voltar no Android cancela a passagem. Ideias avulsas abre diretamente. Na região, os projetos têm anéis e um arco de progresso. Passe o ponteiro sobre os planetas para girá-los. O fundo da região é estático. Com movimento reduzido, o mapa mantém os modelos parados e abre a região sem a viagem. Sem WebGL 2, usa os desenhos 2D e a entrada direta.
+Toque numa galáxia com a mãozinha desativada ou use Enter com foco no botão. A câmera se aproxima a partir da posição atual da galáxia. Esc ou Voltar no Android cancela a passagem. Ideias avulsas abre diretamente. Dentro da galáxia, os planetas percorrem elipses ao redor do centro, onde fica o Buraco Negro por padrão. Os projetos têm anéis e um arco de progresso. O fundo é estático.
+
+- As galáxias, o Buraco Negro e as ideias avulsas percorrem toda a área entre a navegação e os comandos. **Pausar galáxias** e **Retomar galáxias** controlam o movimento do universo sem alterar as órbitas dos planetas. O mapa continua de onde parou ao voltar. Depois do arrasto, o astro sai do ponto salvo e retoma o percurso completo.
+- No universo e nas galáxias com planetas, o [disco do Buraco Negro](../frontend/src/abismo.js) gira e pulsa. Dentro de cada galáxia, ele percorre uma curva menor entre as órbitas. Selecioná-lo aproxima a câmera e abre o Arquivo. **Voltar** inverte o movimento até o mapa de origem. Só o arrasto manual sobre um astro pode arquivá-lo.
+- **Pausar órbitas** e **Retomar órbitas** controlam o movimento em cada galáxia. O mapa também para durante o arrasto, com o ponteiro sobre um astro, ao usar o teclado e nos modos de mover, investigar e conectar.
+- **Toque ou clique num planeta** para aproximar a câmera e abrir o detalhe. Esc cancela a aproximação. O Acervo continua abrindo os detalhes diretamente.
+- **Voltar** no detalhe afasta a câmera até o planeta na órbita. **Ver universo completo** afasta a câmera da galáxia até o mapa do universo. O botão Voltar do Android segue os mesmos passos. Esc ou Voltar durante o recuo termina a animação no mapa de destino.
+- Com movimento reduzido, a distribuição orbital é estática. A navegação de ida e volta é direta com movimento reduzido ou sem WebGL 2. Neste último caso, a Oficina usa desenhos 2D.
+
+O [controle de órbitas](../frontend/src/orbitas.js) calcula a posição visual de cada botão. Arrastar ou mover com as setas define o ponto de partida da nova trajetória. Só o posicionamento manual altera o arquivo. A fase da órbita fica em memória por galáxia durante a sessão.
 
 O [mapa 3D](../frontend/src/mapa3d.js) usa um único contexto para as galáxias e os planetas. Cada botão recebe a imagem do seu modelo para conservar o arrasto e a área de toque. Durante a aproximação, a câmera de perspectiva percorre a mesma [espiral de partículas](../frontend/src/galaxia.js) em tela cheia. A [superfície dos planetas](../frontend/src/planeta.js) usa coordenadas da esfera, com luz independente da rotação. O formato do universo e as posições em cada mapa permanecem iguais.

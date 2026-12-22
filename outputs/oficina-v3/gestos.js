@@ -1,5 +1,5 @@
 // Os botões continuam recebendo cliques e foco até o gesto passar do limiar de arrasto.
-function gestosDoMapa(mapa, { mover, conectar, vizinhos, investigar, arquivar, soltarAbismo }) {
+function gestosDoMapa(mapa, { mover, conectar, vizinhos, investigar, arquivar, soltarAbismo, animarDisco }) {
   let gesto = null;
   let bloqueiaClique = false;
   let campo = null;
@@ -7,7 +7,7 @@ function gestosDoMapa(mapa, { mover, conectar, vizinhos, investigar, arquivar, s
   const orbitas = OficinaHome.criarOrbitas({
     reduzido: movimentoReduzido,
     ocupado: () => gesto || campo?.dataset.gesto !== 'mover' || campo?.hasAttribute('data-editar'),
-    desenharFios: desenhar,
+    desenharFios: desenhar, animarDisco,
   });
   const idDe = (elemento) => Number(elemento.dataset.mapaId);
   const orbits = () => [...campo.querySelectorAll('[data-mapa-id]')];
@@ -23,7 +23,7 @@ function gestosDoMapa(mapa, { mover, conectar, vizinhos, investigar, arquivar, s
   function posicionarGrupos() {
     if (campo?.hasAttribute('data-sistema')) return orbitas.medir();
     if (!campo?.classList.contains('mapa-livre')) return;
-    const grupos = [...campo.querySelectorAll('[data-posicao-x]')];
+    const grupos = [...campo.querySelectorAll('.orbita[data-posicao-x]')];
     for (const g of grupos) {
       g.style.left = '';
       g.style.top = '';
