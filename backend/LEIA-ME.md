@@ -37,14 +37,24 @@ O servidor fala **Streamable HTTP** via POST em `/oficina/oficina-v3/mcp`. Usa a
 | `adicionar_tarefa` | Acrescenta uma tarefa pendente a um projeto ativo, identificado por título completo ou ID. |
 | `listar_pedidos_estudio` | Lê pedidos que a pessoa disponibilizou aos agentes conectados, por ID ou em lista de pendências. |
 | `entregar_no_estudio` | Publica o resultado do pedido para a mesma conta, em blocos de texto, tabela, mapa, desenho e links. |
+| `ler_pedido_descoberta` | Lê a seleção de ideias que a pessoa enviou em Descobertas. |
+| `sugerir_conexoes` | Entrega até cinco pares com motivo e citações. A pessoa aprova ou descarta na Oficina. |
 
 As alterações de ideias e tarefas recebem um UUID de operação. Repetir o mesmo pedido com o mesmo UUID devolve o recibo original. Uma chamada com conteúdo diferente e o mesmo UUID é recusada. Depois de uma alteração no universo por MCP, use **Abrir do servidor** para ver a revisão nova. Alterações manuais pendentes podem ser exportadas antes de abrir.
 
-O Estúdio usa a API web autenticada em `/api/estudio` para disponibilizar pedidos e em `/api/estudio/<id>` para consultar a entrega. O POST exige a origem web configurada. A entrega usa o ID do pedido como chave e duas chamadas com os mesmos blocos retornam o mesmo recibo. Cada pedido aceita uma entrega. Os pedidos e as entregas são armazenados no SQLite sem mudar a revisão do universo. Cada pessoa pode configurar o agente de sua escolha com um conector MCP compatível. O token identifica a conta da Oficina e dá acesso às ferramentas dessa conta. Ele não restringe o agente a um único pedido.
+O Estúdio usa a API web autenticada em `/api/estudio` para disponibilizar pedidos e em `/api/estudio/<id>` para consultar a entrega. O POST exige a origem web configurada. A entrega usa o ID do pedido como chave e duas chamadas com os mesmos blocos retornam o mesmo recibo. Cada pedido aceita uma entrega. Os pedidos e as entregas são armazenados no SQLite sem mudar a revisão do universo. Cada pessoa pode configurar o agente de sua escolha com um conector MCP compatível. O token identifica a conta da Oficina e libera as ferramentas escolhidas na criação. Ele não restringe o agente a um único pedido.
+
+### Pedidos de Descobertas
+
+A API web em `/api/descobertas` guarda um pedido por conta. O GET devolve o pedido, a resposta e os agentes com permissão. O POST recebe um UUID e de 2 a 20 ideias, com até 1.200 caracteres de descrição cada, e substitui o pedido anterior. O DELETE em `/api/descobertas/<id>` apaga os textos. POST e DELETE exigem a origem web configurada.
+
+O agente recebe as ideias numeradas, sem os IDs internos. `sugerir_conexoes` recusa pares repetidos, índices fora da lista e citações que não aparecem no texto enviado. A sugestão não altera o universo. O servidor não chama nenhum serviço de IA nem precisa de chave para isso.
 
 ### Tokens de integração
 
-No navegador, entre pelo Cloudflare Access e abra **Arquivos → Integrações MCP**. Dê um nome à credencial e clique em **Gerar token**. Copie o segredo na hora e use o endereço exibido com um cliente Streamable HTTP que envie `Authorization: Bearer <token>`. Use uma credencial separada para cada integração.
+No navegador, entre pelo Cloudflare Access e abra **Configurações → Conectar meu agente** e use **Criar conexão**. Copie a configuração na hora, porque o token aparece uma única vez. **Arquivos → Integrações MCP** cria tokens avulsos para outros clientes Streamable HTTP que enviem `Authorization: Bearer <token>`. Use uma credencial separada para cada integração.
+
+As permissões ficam em [permissoes.mjs](permissoes.mjs) e são fixas em cada token. O servidor MCP só anuncia as ferramentas permitidas. Tokens criados antes das permissões mantêm as quatro ferramentas originais e não recebem as de Descobertas.
 
 Cada conta pode ter até 10 tokens ativos. A Oficina mostra nome, data de criação e último uso. Para trocar uma credencial, gere a substituta, atualize e teste a integração e revogue a anterior. A API de gestão, em `/oficina/oficina-v3/api/mcp/tokens`, exige o JWT da sessão web. O SQLite guarda o hash do token e associa cada credencial à conta que a gerou. Um token do MCP recebe 401 na API web sem uma sessão web válida.
 

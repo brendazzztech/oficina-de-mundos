@@ -1,0 +1,94 @@
+/* Passeio guiado. O mapa continua visível e o painel não cobre os astros. */
+html.explorando { overflow: hidden; }
+.explorando #mapa-conteudo { overflow: visible; }
+.explorando #mapa { overflow: clip; }
+.explorando .campo-orbitas { will-change: transform; }
+.explorando .na-galaxia #mapa-conteudo > :not(.campo-orbitas),
+.explorando .na-home :is(.home-cabecalho, .home-acoes, .credito-ceu) { opacity: .12; transition: opacity .5s; }
+.explorando :is([data-mapa-id], .orbita, .atalho-abismo, .sol-central) { transition: opacity .6s; }
+.explorando .orbita:not(.em-destaque) { opacity: .34; }
+.explorando :is(.atalho-abismo, .sol-central) { opacity: .5; }
+.orbita.em-destaque canvas { filter: drop-shadow(0 0 16px #a9e6ffb0); }
+.lx-luz { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+#explorador {
+  position: fixed; z-index: 4; left: 50%; translate: -50% 0; bottom: 22px;
+  width: min(620px, calc(100vw - 24px)); max-height: 46dvh; overflow: auto;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px 18px 16px; border-radius: 22px;
+  background: #080a16d6; border: 1px solid #ffffff24; box-shadow: 0 24px 70px #000b;
+  backdrop-filter: blur(20px) saturate(1.4); animation: painel-chegada 260ms ease-out both;
+}
+#explorador:focus { outline: none; }
+#oficina #explorador > header {
+  all: unset; display: flex; align-items: center; white-space: nowrap; gap: 8px; font-size: 13px; color: var(--soft);
+}
+#explorador > header strong { color: #fff; font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#explorador .lx-selo { flex: none; margin-left: auto; color: var(--soft); padding: 2px 9px; border-radius: 99px; border: 1px solid #ffffff2b; font-size: 12px; }
+#explorador .lx-contador { margin-left: auto; font-variant-numeric: tabular-nums; }
+#explorador > header button { width: 44px; padding: 0; background: transparent; border-color: transparent; }
+#explorador > header button:hover:not(:disabled) { background: #ffffff1c; }
+#explorador .lx-tema { display: flex; align-items: center; gap: 10px; }
+#explorador h3 { font-size: 20px; min-width: 0; }
+#explorador .lx-motivo { color: #d9d4ea; margin-top: 4px; }
+#explorador .lx-par { display: grid; grid-template-columns: minmax(0, 1fr) 46px minmax(0, 1fr); align-items: center; }
+#explorador .lx-par button { background: #ffffff0f; border-color: #ffffff24; font-weight: 750; min-width: 0; }
+#explorador .lx-invertido button:first-child { order: 3; }
+#explorador .lx-invertido i { order: 2; }
+#explorador .lx-par span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#explorador .lx-par i {
+  height: 2px; background: repeating-linear-gradient(90deg, #a9eaff 0 5px, transparent 5px 10px);
+}
+#explorador[data-estado=aprovada] .lx-par i { background: #a9faff; box-shadow: 0 0 10px #4ddfff; }
+#explorador[data-estado=descartada] .lx-par i { background: none; }
+#explorador .lx-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#explorador .lx-feito > span { flex: 1; font-weight: 700; }
+#explorador .lx-rever { margin-left: auto; background: transparent; }
+#explorador.lx-parado .lx-rever { display: none; }
+#explorador .lx-erro:empty { display: none; }
+@media (max-width: 670px) {
+  #explorador { bottom: calc(var(--barra-inferior, 0px) + 8px); padding: 8px 12px 12px; gap: 8px; border-radius: 18px; }
+  #explorador h3 { font-size: 17px; }
+  #explorador .lx-motivo { font-size: 14px; line-height: 1.38; }
+  #explorador .lx-selo { font-size: 11px; padding-inline: 7px; }
+  #explorador .lx-rever { width: 44px; padding: 0; }
+  #explorador .lx-rever span { display: none; }
+}
+@media (max-width: 350px) {
+  #explorador { padding-inline: 8px; }
+  #oficina #explorador > header { gap: 0; }
+  #explorador > header strong { font-size: 13px; }
+}
+
+/* Atalhos: buracos de minhoca entre galáxias ligadas por alguma conexão. */
+.atalhos { max-width: 100%; display: flex; gap: 8px; margin-top: -8px; overflow-x: auto; scrollbar-width: none; padding: 3px; }
+.atalhos button {
+  flex: none; padding: 4px 15px 4px 6px; border-radius: 99px; background: #ffffff0d; border-color: #ffffff1f;
+  backdrop-filter: blur(10px); max-width: 260px;
+}
+.atalhos button:hover { background: #ffffff24; }
+.atalhos button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atalhos small { color: #cfc8e2; font-size: 12px; }
+.atalhos .so-icone { padding: 4px 15px 4px 12px; }
+.boca {
+  width: 34px; height: 34px; flex: none; border-radius: 50%; position: relative; overflow: hidden;
+  background: conic-gradient(from 20deg, var(--boca), #0a0b16 28%, var(--boca) 46%, #fff 52%, var(--boca) 58%, #0a0b16 80%, var(--boca));
+  mask-image: radial-gradient(circle, #000 66%, transparent 71%); animation: girar-boca 7s linear infinite;
+}
+.boca::after {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(circle, #02030a 26%, color-mix(in srgb, var(--boca) 55%, transparent) 40%, transparent 62%);
+}
+@keyframes girar-boca { to { rotate: 1turn; } }
+
+/* Pontes de luz entre galáxias na visão geral. */
+.na-home .fios-do-mapa { z-index: 0; }
+.na-home .fios-do-mapa .fio-conexao { stroke: #a8c6ff; stroke-width: 1.2; opacity: .42; stroke-dasharray: 2 7; stroke-linecap: round; }
+
+/* Prévia do DNA: os dois pais nas pontas e o mundo que eles formam no centro. */
+.dna { position: relative; display: grid; grid-template-columns: 1fr 1.75fr 1fr; align-items: center; margin-inline: -8px; }
+.dna canvas { width: 100%; height: auto; position: relative; }
+.dna > svg { position: absolute; inset: 12% 0; width: 100%; height: 76%; opacity: .55; }
+.dna-heranca { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; color: #dcd6ec; font-size: 14px; }
+.dna-heranca strong { color: #fff; }
+.dna-escolhas { display: grid; gap: 6px; }
+.dna-escolhas label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.dna-escolhas input { flex: none; width: 19px; height: 19px; accent-color: var(--lav); }

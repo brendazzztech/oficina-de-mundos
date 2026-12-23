@@ -1,4 +1,7 @@
 (() => {
+  icons.discover = 'M10 3l2.4 6.6L19 12l-6.6 2.4L10 21l-2.4-6.6L1 12l6.6-2.4zM19 2v6m-3-3h6M20 17v4m-2-2h4';
+  icons.compass = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM16 8l-2.4 5.6L8 16l2.4-5.6Z';
+  let descartes = new Set();
   icons.settings = 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM9 3h6l.7 2.4 2 .9 2.3-.7 3 5.2-1.7 1.8v2.1l1.7 1.8-3 4.9-2.4-.6-1.9.9L15 24H9l-.7-2.3-1.9-.9-2.4.6-3-4.9 1.7-1.8v-2.1L1 10.8l3-5.2 2.3.7 2-.9z';
   let universe = novoUniverso();
   let posicoesAbismo = {};
@@ -7,7 +10,7 @@
   let modoMover = false, modoConectar = false, origemConexao = null, focoConexao = null;
   let modoLente = false, inspecionado = null;
   let detalheAtual = null, retornoDetalhe = null, pesquisa = '', filtroGalaxia = '', arteAbismo;
-  let retornoUniverso = null;
+  let retornoUniverso = null, vindoDe = null;
   let onSubmit = null, toastTimer, desfazer, fecharAnimacao;
   let perfil = null, filaLocal = Promise.resolve(), pendenciasLocais = 0, erroLocal = false;
   let submetendo = false, titularImportacao = null;
@@ -32,27 +35,47 @@
   const estudio = criarEstudio(areaEstudio, {
     salvar: salvarLocal, aviso: notice, painel: openPanel, fechar: closePanel,
     conectado: () => Boolean(perfil?.servidor && servidorDisponivel),
-    conectar: servidorDisponivel ? () => {
-      if (perfil.servidor) abrirIntegracoes({ estudio: true });
-      else vincularServidor(() => abrirIntegracoes({ estudio: true }));
-    } : null,
+    conectar: servidorDisponivel ? conectarAgente : null,
   });
   const button = (cmd, iconName, label, cls = '') => btn(cmd, iconName, label, label, cls);
   const saveButton = (label) => '<button type="submit" class="primario">' + label + '</button>';
   const normalize = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
   const visibleGroup = (g) => ativos(universe).filter((o) => g.members.includes(o.id));
   const inScope = () => scope === null ? ativos(universe) : scope === 0 ? avulsos(universe) : visibleGroup(grupo(universe, scope));
+  const doMapa = '.orbita, .cabecalho-astro, .linha, .dc-astro, .nc-cena, .dna';
   const canvas = (kind, color, id = 0, thumbnail = false) =>
     '<canvas width="' + (thumbnail ? 90 : 420) + '" height="' + (thumbnail ? 60 : 282) +
     '" aria-hidden="true" data-motivo="' + kind + '" data-cor="' + color + '" data-astro="' + id + '"></canvas>';
   const count = (n) => n + (n === 1 ? ' objeto' : ' objetos');
   const gestos = gestosDoMapa(maps, {
-    mover: moverNoMapa, conectar: criarConexao, vizinhos: vizinhosNoMapa, investigar,
+    relacoes: relacoesDoMapa,
+    mover: moverNoMapa, conectar: criarConexao, focoAtual: () => inspecionado ?? origemConexao ?? focoConexao, investigar,
     arquivar: (id) => mudarArquivo(objeto(universe, id), true),
-    soltarAbismo, animarDisco: (arte, tempo) => { if (arte) mapa3D?.girar(arte, 0, tempo); },
+    iluminar: (...args) => mapa3D?.iluminar(...args),
+    aoPausar: () => mapa3D?.aquietar(),
+    explorando: () => explorador.ativo,
+    soltarAbismo, animarDisco: (arte, tempo) => {
+      if (arte) mapa3D?.girar(arte, 0, tempo);
+      const estrela = maps.querySelector('[data-modelo=estrela]');
+      if (estrela) mapa3D?.girar(estrela, 0, tempo);
+    },
   });
 
-  // Fora da home, o planeta só gira quando há interação direta.
+  const explorador = OficinaHome.criarExplorador({
+    palco: $('#mapa'), conteudo: maps, reduzido: movimentoReduzido, icones: icons,
+    topo: () => app.querySelector('header').getBoundingClientRect().bottom,
+    marcador(astro) {
+      if (scope !== null) return marcadorNoMapa(astro.id);
+      const g = universe.galaxies.find((g) => g.members.includes(astro.id));
+      return g ? marcadorNoMapa(g.id) : maps.querySelector('[data-cmd="scope:0"]');
+    },
+    decidir: (...args) => revisao.decidir(...args),
+    abrir: (astro) => detail(astro),
+    aoMudar() { gestos.desenhar(); },
+  });
+  let revisao;
+
+  // O gesto soma um deslocamento à rotação natural.
   function girarPlaneta(evento) {
     if (movimentoReduzido() || !mapa3D) return;
     const alvo = evento.target.closest('.orbita, .cabecalho-astro canvas');
@@ -66,24 +89,58 @@
   detalhe.addEventListener('pointermove', girarPlaneta, { passive: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden) mapa3D?.concluir(); });
 
-  function renderArt(container) {
-    for (const element of container.querySelectorAll('canvas[data-motivo]')) {
+  function iluminarEdicao(elemento, astro) {
+    const brilho = brilhoRecente(astro);
+    elemento.style.setProperty('--atividade', brilho.toFixed(4));
+    elemento.classList.toggle('astro-recente', brilho > 0);
+    elemento.style.setProperty('--cor-astro', palette[astro.color]);
+  }
+
+  // Uma aba aberta por vários dias também acompanha a perda de brilho.
+  function atualizarBrilho() {
+    if (!perfil || document.hidden) return;
+    for (const arte of app.querySelectorAll('canvas.astro-recente')) {
+      const astro = objeto(universe, Number(arte.dataset.astro));
+      if (astro) iluminarEdicao(arte, astro);
+    }
+  }
+  setInterval(atualizarBrilho, 60000);
+  document.addEventListener('visibilitychange', atualizarBrilho);
+
+  function renderArt(container, artes = container.querySelectorAll('canvas[data-motivo]')) {
+    for (const element of artes) {
       const c = element.getContext('2d');
+      const limpar = () => { c.resetTransform(); c.clearRect(0, 0, element.width, element.height); };
       c.resetTransform();
-      c.clearRect(0, 0, element.width, element.height);
+      if (element.dataset.motivo === 'estrela') {
+        // Sem WebGL, o desenho em CSS da estrela continua visível.
+        mapa3D?.pintar(element, '#ffffff', { tempo: gestos.orbitas.segundos(scope) });
+        continue;
+      }
       if (element.dataset.motivo === 'abismo') {
-        if (mapa3D?.pintar(element, '#ff842e', 0, gestos.orbitas.segundos(scope))) continue;
+        if (mapa3D?.pintar(element, '#ff842e', { tempo: gestos.orbitas.segundos(scope) })) continue;
         delete element.dataset.modelo;
+        limpar();
         c.drawImage(arteDoAbismo(), 0, 0, element.width, element.height);
         continue;
       }
       const color = Number(element.dataset.cor);
       const astro = objeto(universe, Number(element.dataset.astro));
-      if (mapa3D && element.closest('.orbita, .cabecalho-astro')) {
-        const progresso = astro?.tasks.length ? astro.tasks.filter(t => t.done).length / astro.tasks.length : 0;
-        if (mapa3D.pintar(element, palette[color], progresso, gestos.orbitas.segundos(scope))) continue;
+      if (astro && element.closest('.orbita, .cabecalho-astro')) {
+        // O botão mantém a área de toque. A câmera mede a arte já dimensionada.
+        element.style.transform = 'scale(' + escalaConteudo(astro) + ')';
+        iluminarEdicao(element, astro);
+      }
+      if (mapa3D && element.closest(doMapa)) {
+        const galaxia = element.dataset.motivo === 'galaxia' &&
+          grupo(universe, Number(element.closest('[data-mapa-id]')?.dataset.mapaId));
+        if (mapa3D.pintar(element, palette[color], {
+          tempo: gestos.orbitas.segundos(scope), retrato: element.retrato ?? (astro && retratar(universe, astro)),
+          vida: galaxia ? maturidadeGalaxia(visibleGroup(galaxia)) : .5,
+        })) continue;
         delete element.dataset.modelo;
       }
+      limpar();
       c.scale(element.width / 420, element.height / 282);
       c.translate(210, 141);
       if (element.dataset.motivo === 'galaxia') {
@@ -153,7 +210,7 @@
   function salvarLocal() {
     if (!perfil) return;
     const titular = perfil.id;
-    const dados = structuredClone({ universo: universe, dirty, revisaoServidor, estudio: estudio.dados(), posicoesAbismo });
+    const dados = structuredClone({ universo: universe, dirty, revisaoServidor, estudio: estudio.dados(), posicoesAbismo, descartes: [...descartes] });
     pendenciasLocais++;
     filaLocal = filaLocal.then(async () => {
       try {
@@ -173,20 +230,33 @@
     perfil = dados;
     universe = dados.universo;
     posicoesAbismo = dados.posicoesAbismo ?? {};
+    descartes = new Set(dados.descartes ?? []);
     estudio.carregar(dados.estudio);
     dirty = dados.dirty;
     revisaoServidor = dados.revisaoServidor;
-    try {
-      mapa3D = OficinaHome.criarMapa3D({ sorte: random(742), reduzido: movimentoReduzido });
-    } catch (erro) {
-      console.warn('Usando os astros 2D.', erro);
-    }
+    prepararMapa();
     app.hidden = false;
     show('mapa', null, true);
     ceu.chegada();
-  });
+  }, prepararMapa);
+
+  function prepararMapa() {
+    if (mapa3D) return;
+    try {
+      mapa3D = OficinaHome.criarMapa3D({
+        sorte: random(742), reduzido: movimentoReduzido, cores: palette,
+        aoCarregar: () => { if (perfil && view === 'mapa') renderArt(maps); },
+        aoFalhar: (arte) => { if (perfil) renderArt(null, [arte]); },
+      });
+    } catch (erro) {
+      console.warn('Usando os astros 2D.', erro);
+    }
+  }
 
   function sair() {
+    explorador.encerrar({ devolverFoco: false });
+    $('#descobertas')?.close();
+    descartes = new Set();
     const nome = perfil.nome;
     perfil = null;
     titularImportacao = null;
@@ -218,7 +288,14 @@
       '</strong></p><div class="acoes">' + button('profileEdit', 'edit', 'Trocar nome ou PIN') +
       button('logout', '', 'Sair do perfil') + '</div>' +
       (demoEstatica ? '<p><a class="aviso-demo" href="../privacidade.html" target="_blank" rel="noopener">Privacidade, exclusão de dados e contato</a></p>' : '') +
-      (servidorDisponivel && !perfil.servidor ? '<div>' + button('linkServer', 'link', 'Vincular ao servidor') + '</div>' : '') + '</div>');
+      (servidorDisponivel && !perfil.servidor ? '<div>' + button('linkServer', 'link', 'Vincular ao servidor') + '</div>' : '') +
+      '<div class="ligar-agente"><span><strong>Agente de IA</strong><small>Sugere conexões em Descobertas e prepara materiais no Estúdio.</small></span>' +
+      button('conectarAgente', 'link', 'Conectar meu agente') + '</div>' +
+      '<label class="chave-ajuste"><span><strong id="rotulo-movimento">Reduzir movimentos</strong>' +
+      '<small id="ajuda-movimento">Sem viagens, órbitas e efeitos contínuos. Deixa o app mais leve neste aparelho.</small></span>' +
+      '<input type="checkbox" role="switch" data-ajuste="movimento" aria-labelledby="rotulo-movimento" aria-describedby="ajuda-movimento"' +
+      (movimentoReduzido() ? ' checked' : '') + '></label></div>');
+    panel.querySelector('[data-ajuste=movimento]').onchange = (evento) => movimento.escolher(evento.target.checked);
   }
   function editarPerfil() {
     openPanel('Trocar nome ou PIN', '<form class="pilha"><label>Nome do perfil<input name="nome" maxlength="60" required value="' +
@@ -274,6 +351,8 @@
   });
   let retornoAbismo = null;
   function show(viewName, region = null, focusHeading = false, origemArquivo = null) {
+    explorador.encerrar({ devolverFoco: false });
+    vindoDe = null;
     retornoAbismo = origemArquivo;
     const mudou = viewName !== view || region !== scope;
     if (mudou && viewName === 'mapa') {
@@ -298,6 +377,11 @@
     if (focusHeading) $(view === 'mapa' ? '#titulo' : view === 'estudio' ? '#estudio-titulo' : '#lista-titulo')
       ?.focus({ preventScroll: true });
   }
+  function registrarEdicao(...astros) {
+    const agora = Date.now();
+    for (const astro of astros) astro.editadoEm = agora;
+  }
+
   function update() {
     alteracao++;
     dirty = true;
@@ -382,7 +466,6 @@
     } else {
       const astro = inScope().find((o) => o.id === id);
       if (!astro) return;
-      gestos.orbitas.soltar(id);
       posicionarAstro(astro, scope, position);
     }
     gestos.orbitas.soltar(id);
@@ -392,26 +475,158 @@
     if (galaxy) notice(galaxy.name + ' reposicionada');
   }
 
+  // Na visão geral, as linhas unem galáxias. Dentro delas, unem os astros.
+  function relacoesDoMapa() {
+    if (scope !== null) return relacoesEntreAstros();
+    const pontes = new Map();
+    for (const g of universe.galaxies) for (const { galaxia } of atalhosDaGalaxia(universe, g)) {
+      pontes.set(OficinaHome.par(g.id, galaxia.id), { from: g.id, to: galaxia.id });
+    }
+    return [...pontes.values()];
+  }
+
+  function relacoesEntreAstros() {
+    // As ideias combinadas também se ligam às suas fontes visíveis.
+    const pares = new Map();
+    const adicionar = (from, to) => pares.set(Math.min(from,to) + ':' + Math.max(from,to), { from, to });
+    for (const { from, to } of universe.links) adicionar(from, to);
+    for (const astro of inScope()) for (const origem of astro.sources) adicionar(astro.id, origem);
+    return [...pares.values()];
+  }
+
   function vizinhosNoMapa() {
     const foco = inspecionado ?? origemConexao ?? focoConexao;
     return [foco, universe.links.flatMap(({ from, to }) => from === foco ? [to] : to === foco ? [from] : [])];
   }
 
+  function gravarConexao(from, to) {
+    const chave = OficinaHome.par(from, to);
+    if (from === to || universe.links.some(l => OficinaHome.par(l.from, l.to) === chave)) return;
+    const link = { from, to };
+    universe.links.push(link);
+    descartes.delete(chave);
+    registrarEdicao(objeto(universe, from), objeto(universe, to));
+    update();
+    return link;
+  }
+
+  // Uma revisão guarda o estado inicial dos textos e as decisões, para que cada
+  // aprovação ou descarte possa ser desfeito sem apagar o brilho das outras.
+  // Uma sugestão do agente pode ligar astros de outra região. As demais ficam no mapa aberto.
+  function criarRevisao(amplo = false) {
+    const alcance = amplo ? () => ativos(universe) : inScope;
+    const dono = perfil.id, mapa = universe, astros = alcance();
+    const textos = new Map(astros.map(o => [o, [o.title, o.note]]));
+    const atual = o => textos.get(o)?.[0] === o.title && textos.get(o)?.[1] === o.note && !o.archived;
+    const iniciais = new Map(astros.map(o => [o, o.editadoEm]));
+    const decisoes = new Map();
+    function decidir({ a, b, chave }, acao) {
+      if (dono !== perfil?.id || mapa !== universe || a === b) return false;
+      const validos = alcance();
+      if (!atual(a) || !atual(b) || !validos.includes(a) || !validos.includes(b)) return false;
+      const anterior = decisoes.get(chave);
+      if (acao === 'desfazer') {
+        if (!anterior) return false;
+        if (anterior.link) {
+          const i = universe.links.indexOf(anterior.link);
+          if (i < 0) return false;
+          universe.links.splice(i, 1);
+          decisoes.delete(chave);
+          // Preserva o brilho das outras conexões aprovadas na mesma revisão.
+          for (const o of [a, b]) {
+            let data = iniciais.get(o);
+            for (const d of decisoes.values()) if (d.link && (d.a === o || d.b === o)) data = d.data;
+            if (data === undefined) delete o.editadoEm;
+            else o.editadoEm = data;
+          }
+          update();
+        } else {
+          descartes.delete(chave);
+          decisoes.delete(chave);
+          salvarLocal();
+        }
+        return true;
+      }
+      if (anterior || relacoesEntreAstros().some(l => OficinaHome.par(l.from, l.to) === chave)) return false;
+      if (acao === 'descartada') {
+        descartes.add(chave);
+        decisoes.set(chave, {});
+        salvarLocal();
+      } else if (acao === 'aprovada') {
+        const link = gravarConexao(a.id, b.id);
+        if (!link) return false;
+        decisoes.set(chave, { a, b, link, data: a.editadoEm });
+      } else return false;
+      return true;
+    }
+    const vale = () => perfil?.id === dono && mapa === universe;
+    return { astros, decidir, vale, atual };
+  }
+
+  function explorarNoMapa(propostas, agente) {
+    if (view !== 'mapa' || $('#descobertas')) return;
+    if (!propostas) {
+      revisao = criarRevisao();
+      propostas = OficinaHome.sugerir(revisao.astros, universe.links, descartes);
+    }
+    if (!propostas.length) {
+      return notice('Nenhuma relação nova por aqui. Descreva duas ideias com algo em comum e tente de novo.');
+    }
+    modoMover = modoConectar = modoLente = false;
+    inspecionado = origemConexao = focoConexao = null;
+    render();
+    $('#aviso').hidden = true;
+    explorador.iniciar(propostas, {
+      agente, aoSair: () => maps.querySelector('[data-cmd=explorar]')?.focus({ preventScroll: true }),
+    });
+  }
+
+  function revisarDescobertas() {
+    if ($('#descobertas') || view !== 'mapa') return;
+    const vinculado = Boolean(perfil.servidor);
+    const daqui = inScope();
+    revisao = criarRevisao(servidorDisponivel && vinculado);
+    const { astros, decidir, vale } = revisao;
+    const pedir = async (caminho, opcoes) => {
+      const resposta = await solicitarApi(caminho, opcoes);
+      if (!vale()) throw new Error('O mapa mudou. Abra Descobertas novamente.');
+      return resposta;
+    };
+    let passeio, ligar = false;
+    ceu.pausar(true);
+    OficinaHome.abrirDescobertas({
+      explorar: (...propostas) => { passeio = propostas; },
+      projetar: mapa3D?.projetarPar, reduzido: movimentoReduzido,
+      servico: servidorDisponivel ? {
+        consultar: signal => vinculado ? pedir('descobertas', { signal }) : { pedido: null, agentes: [] },
+        enviar: dados => pedir('descobertas', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados),
+        }),
+        cancelar: id => pedir('descobertas/' + id, { method: 'DELETE' }),
+      } : null,
+      conectar() { ligar = true; $('#descobertas').close(); },
+      astros, daqui, links: universe.links, descartes, decidir, pintar: renderArt, ceu: poeira || poeiraEstelar(),
+      local: scope === null ? 'Universo' : grupo(universe, scope)?.name || 'Ideias avulsas',
+      aoFechar() {
+        if (perfil && !panel.open) ceu.pausar(false);
+        if (!vale()) return;
+        if (ligar) conectarAgente();
+        else if (passeio) explorarNoMapa(...passeio);
+        else maps.querySelector('[data-cmd=discover]')?.focus({ preventScroll:true });
+      }
+    });
+  }
+
   function criarConexao(from, to) {
     if (from === to) return;
-    const repetida = universe.links.some((link) =>
-      (link.from === from && link.to === to) || (link.from === to && link.to === from));
     focoConexao = from;
     origemConexao = null;
     modoConectar = false;
+    const repetida = !gravarConexao(from, to);
     if (repetida) render();
-    else {
-      universe.links.push({ from, to });
-      update();
-    }
     marcadorNoMapa(from)?.focus({ preventScroll: true });
     if (!repetida && !movimentoReduzido()) {
-      maps.querySelectorAll('.fio-conexao').forEach((fio) => {
+      maps.querySelectorAll('.em-foco .fio-conexao').forEach((fio) => {
         fio.animate([{ opacity: .15 }, { opacity: 1, strokeWidth: 4 }, { opacity: .75 }], 440);
       });
       pulsarAstro(to);
@@ -474,10 +689,35 @@
   }
   let poeira;
 
+  // Os atalhos levam a galáxias já ligadas a esta. O caminho de volta vem primeiro.
+  function atalhos(g, items) {
+    const pontes = g ? atalhosDaGalaxia(universe, g).sort((a, b) => (b.galaxia.id === vindoDe) - (a.galaxia.id === vindoDe)).slice(0, 4) : [];
+    if (items.length < 2 && !pontes.length) return '';
+    return '<nav class="atalhos" aria-label="Passeios e atalhos">' +
+      (items.length > 1 ? btn('explorar', 'compass', 'Explorador', 'Explorador', 'so-icone') : '') +
+      pontes.map(({ galaxia, pontes: n }) => '<button type="button" data-cmd="atalho:' + galaxia.id +
+        '" title="Atravessar o buraco de minhoca até ' + esc(galaxia.name) + '"><i class="boca" aria-hidden="true" style="--boca:' + palette[galaxia.color] + '"></i><span>' +
+        (galaxia.id === vindoDe ? 'Voltar a ' : '<b class="so-leitor">Atalho para </b>') + esc(galaxia.name) + '</span><small>' + n + (n === 1 ? ' ponte' : ' pontes') + '</small></button>').join('') + '</nav>';
+  }
+
+  function atravessar(id) {
+    const destino = grupo(universe, id), origem = scope, contexto = retornoUniverso;
+    if (!destino || view !== 'mapa' || !origem) return;
+    animarAstros([grupo(universe, origem), destino], 'atalho', () => {
+      if (!perfil || !universe.galaxies.includes(destino)) return;
+      show('mapa', id, true);
+      retornoUniverso = contexto;
+      vindoDe = origem;
+      render();
+      $('#titulo').focus({ preventScroll: true });
+    });
+  }
+
   function regionMap() {
     const g = grupo(universe, scope);
     const items = inScope();
     const sistema = g && items.length > 0;
+    const descobrir = items.length ? button('discover', 'discover', 'Descobertas') : '';
     const pausa = sistema ? '<button type="button" class="controle-gesto" data-cmd="pausarOrbitas">' +
       '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
       '<path class="pausar-curso" d="M5 4h5v16H5zM14 4h5v16h-5z"/>' +
@@ -492,14 +732,15 @@
     const dica = !modoConectar ? '' : origemConexao === null ? 'Escolha o primeiro astro ou arraste um sobre outro.' :
       'Conectando a partir de ' + objeto(universe, origemConexao).title + '. Escolha o outro astro.';
     return '<div class="titulo"><div><h2 id="titulo" tabindex="-1">' + esc(g?.name || 'Ideias avulsas') +
-      '</h2><p class="suave">' + count(items.length) + '</p></div><div class="acoes">' + pausa + mao + controle + lente +
+      '</h2><p class="suave">' + count(items.length) + '</p></div><div class="acoes">' + descobrir + pausa + mao + controle + lente +
       button('mapa', 'back', 'Ver universo completo') + '</div></div>' +
       (dica ? '<small class="dica-conexao" role="status">' + esc(dica) + '</small>' : '') +
-      contexto + '<div class="campo-orbitas mapa-livre" ' +
+      contexto + (items.length ? atalhos(g, items) : '') + '<div class="campo-orbitas mapa-livre" ' +
       (sistema ? 'data-sistema="' + scope + '" ' + (modoMover ? 'data-editar ' : '') : '') + 'data-gesto="' + (modoLente ? 'lente' : modoConectar ? 'conectar' : 'mover') + '">' +
       (modoLente ? '<div class="lente-no-mapa" aria-hidden="true" hidden></div>' : '') +
       (sistema ? '<svg class="trilhas" aria-hidden="true"></svg>' : '') +
       '<svg class="fios-do-mapa" aria-hidden="true"></svg>' +
+      (sistema ? '<canvas class="sol-central" width="512" height="512" data-motivo="estrela" data-cor="' + g.color + '" data-astro="0" aria-hidden="true"></canvas>' : '') +
       (items.map((o) => orbit('detail:' + o.id, canvas(o.kind, o.color, o.id), o.title,
         o.kind === 'project' ? o.tasks.filter((t) => t.done).length + ' de ' + o.tasks.length + ' tarefas' : 'Ideia',
         ' data-mapa-id="' + o.id + '"' + posicaoAttrs(o.mapPositions?.find((entry) => entry.scope === scope)?.position) +
@@ -519,7 +760,9 @@
     }
     $('#mapa').hidden = view !== 'mapa';
     if (!home) homeReact.desmontar();
-    ceu.mostrar(home, home && universe.galaxies.length > 0);
+    const sistemaAtual = !home && view === 'mapa' ? palette[grupo(universe, scope)?.color ?? 4] : null;
+    ceu.mostrar(view === 'mapa', !home ? 'sistema' : universe.galaxies.length ? 'home' : 'vazio', sistemaAtual);
+    mapa3D?.sistema(view === 'lista' ? null : grupo(universe, scope)?.color ?? null);
     resultList.hidden = !['lista', 'busca', 'arquivo'].includes(view);
     detalhe.hidden = view !== 'detalhe';
     areaEstudio.hidden = view !== 'estudio';
@@ -535,6 +778,7 @@
     else if (view === 'estudio') estudio.render();
     else renderLista();
     gestos.atualizar();
+    explorador.reaplicar();
   }
   function row(astro, context, command = 'detail:' + astro.id) {
     return '<div class="linha"><button data-cmd="' + command + '">' + canvas(astro.kind, astro.color, astro.id, true) +
@@ -566,19 +810,28 @@
     ceu.pausar(false);
     onSubmit = null;
   }
+  function animarAstros(astros, cena = 'nascimento', destino) {
+    if (!mapa3D) return destino?.();
+    mapa3D.evento(astros.map(a => ({
+      id: a.id, tipo: a.kind ?? 'galaxia', nome: a.title ?? a.name,
+      tom: palette[a.color], cor: a.color, mundo: a.kind && retratar(universe, a),
+    })), cena, destino);
+  }
   function capture() {
     openPanel('Nova ideia', '<form class="pilha"><label>O que você quer guardar?' +
       '<input name="title" maxlength="72" required></label>' + saveButton('Criar ideia') + '</form>', (form) => {
       const title = form.get('title').trim();
       if (!title) throw new Error('Digite um nome para a ideia.');
-      capturar(universe, title);
+      const nova = capturar(universe, title);
       closePanel();
       update();
       notice('Ideia criada em Ideias avulsas');
+      animarAstros([nova], 'meteoro');
     }, 'input');
   }
   function detail(o, taskId) {
     if (!o) return;
+    explorador.encerrar({ devolverFoco: false });
     if (view !== 'detalhe') {
       retornoDetalhe = { view, scope, scrollY, modoLente, inspecionado, focoConexao, modoMover, modoConectar, origemConexao };
     }
@@ -596,6 +849,8 @@
     if (!taskId || !$('#tarefa-' + taskId + ' input')) $('#detalhe-titulo').focus();
   }
   function renderDetail(o) {
+    const anterior = detalhe.querySelector('.cabecalho-astro canvas[data-astro="' + o.id + '"]');
+    const escalaAnterior = anterior && getComputedStyle(anterior).transform;
     const concluidas = o.tasks.filter((t) => t.done).length;
     const proxima = primeiraPendente(o);
     const textos = o.kind === 'project' ? '<section class="secao-trabalho pilha" aria-labelledby="titulo-textos">' +
@@ -616,8 +871,8 @@
       objeto(universe, l.from === o.id ? l.to : l.from)).filter((neighbor) => !neighbor.archived);
     const galaxyNames = universe.galaxies.filter((g) => g.members.includes(o.id)).map((g) => g.name);
     const actions = o.archived ? button('restore:' + o.id, 'reset', 'Restaurar') :
-      button('edit:' + o.id, 'edit', 'Editar') + (o.kind === 'idea' ? button('convert:' + o.id, 'orbit', 'Transformar em projeto') +
-        button('fusion:' + o.id, 'jelly', 'Fundir ideias') : '') +
+      button('edit:' + o.id, 'edit', 'Editar') + (o.kind === 'idea' ? button('convert:' + o.id, 'orbit', 'Transformar em projeto') : '') +
+      button('fusion:' + o.id, 'jelly', o.kind === 'idea' ? 'Fundir ideias' : 'Fundir com outro astro') +
       button('associate:' + o.id, 'join', 'Galáxias') + button('locate:' + o.id, 'orbit', 'Ver no mapa') +
       button('archive:' + o.id, 'hole', 'Arquivar no Buraco Negro');
     detalhe.innerHTML = '<div class="pilha"><div>' + button('backDetail', 'back', 'Voltar') + '</div>' +
@@ -632,6 +887,11 @@
       (sources.length ? '<section class="secao-trabalho"><h3>Fontes</h3>' + sources.map((source) => row(source, source.archived ? 'Arquivada' : 'Origem')).join('') + '</section>' : '') +
       (relations.length ? '<section class="secao-trabalho"><h3>Conexões</h3>' + relations.map((r) => row(r, 'Relacionado')).join('') + '</section>' : '') + '</div>';
     renderArt(detalhe);
+    const arte = detalhe.querySelector('.cabecalho-astro canvas');
+    if (escalaAnterior && escalaAnterior !== getComputedStyle(arte).transform && !movimentoReduzido()) {
+      arte.animate([{ transform: escalaAnterior }, { transform: arte.style.transform }],
+        { duration: 780, easing: 'cubic-bezier(.22,.76,.3,1)' });
+    }
   }
   function abrirTexto(o, id) {
     detail(o);
@@ -651,6 +911,7 @@
       const body = form.get('corpo');
       if (!title || !body.trim()) throw new Error('Preencha o título e o texto.');
       const registro = texto || { id: universe.nextId++ };
+      if (!texto || texto.title !== title || texto.body !== body) registrarEdicao(o);
       Object.assign(registro, { title, body });
       if (!texto) (o.textos ??= []).push(registro);
       universe.version = 2;
@@ -665,6 +926,7 @@
       '<div class="acoes">' + button('close', '', 'Cancelar') + saveButton('Excluir texto') + '</div></form>', () => {
       const posicao = o.textos.indexOf(texto);
       o.textos.splice(posicao, 1);
+      registrarEdicao(o);
       update();
       detail(o);
       $('#titulo-textos').parentElement.querySelector('button').focus();
@@ -672,6 +934,7 @@
       notice('Texto excluído', () => {
         if (universe !== documento) return;
         o.textos.splice(posicao, 0, texto);
+        registrarEdicao(o);
         update();
         abrirTexto(o, texto.id);
         notice('Texto restaurado');
@@ -684,8 +947,13 @@
       saveButton('Salvar alterações') + '</form>', (form) => {
         const title = form.get('title').trim();
         if (!title) throw new Error('Digite um nome.');
+        const note = form.get('note').trim();
+        if (o.title !== title || o.note !== note) {
+          registrarEdicao(o);
+          for (const chave of descartes) if (chave.split(':').includes(String(o.id))) descartes.delete(chave);
+        }
         o.title = title;
-        o.note = form.get('note').trim();
+        o.note = note;
         update();
         detail(o);
         notice(o.kind === 'idea' ? 'Ideia salva' : 'Projeto salvo');
@@ -708,9 +976,11 @@
           g.members = g.members.filter((id) => id !== o.id);
           if (members.has(g.id)) g.members.push(o.id);
         }
+        if (converting || universe.galaxies.some(g => members.has(g.id) !== current.includes(g))) registrarEdicao(o);
         if (converting) o.kind = 'project';
         update();
         detail(o);
+        if (converting) animarAstros([o]);
       });
   }
   function mudarArquivo(astro, arquivar) {
@@ -723,7 +993,7 @@
     view = 'arquivo';
     update();
     window.scrollTo(0, 0);
-    if (arquivar && !movimentoReduzido()) {
+    if (arquivar && !mapa3D && !movimentoReduzido()) {
       const cena = $('.arte-arquivo');
       cena.insertAdjacentHTML('beforeend', '<div class="astro-arquivado">' + canvas(astro.kind, astro.color, astro.id) + '</div>');
       const rastro = cena.lastElementChild;
@@ -740,7 +1010,9 @@
       if (regiaoAnterior !== null) show('mapa', regiaoAnterior, true);
       else detail(astro);
       notice('Objeto restaurado');
+      animarAstros([astro], 'retorno');
     } : null);
+    if (arquivar) animarAstros([astro], 'absorcao');
   }
 
   function soltarAbismo(ponto, ids) {
@@ -772,7 +1044,9 @@
       update();
       if (view !== 'mapa' || scope !== regiao) show('mapa', regiao, true);
       notice(total === 1 ? '1 astro restaurado' : total + ' astros restaurados');
+      animarAstros(astros, 'retorno');
     });
+    animarAstros(astros, 'absorcao');
   }
 
   function renderLista() {
@@ -780,11 +1054,9 @@
       resultList.innerHTML = (retornoAbismo ? '<div>' + button('voltarArquivo', 'back', 'Voltar') + '</div>' : '') +
         '<div class="cabecalho-astro"><div class="pilha"><h2 id="lista-titulo" tabindex="-1">Arquivo de astros</h2>' +
         '<p class="suave">Abra um astro arquivado para restaurá-lo.</p></div><div class="arte-arquivo">' +
-        '<canvas id="abismo" width="420" height="282" aria-hidden="true"></canvas></div></div>' +
+        '<canvas id="abismo" width="420" height="282" data-motivo="abismo" data-cor="0" data-astro="0" aria-hidden="true"></canvas></div></div>' +
         '<div class="resultados">' + (universe.items.filter((o) => o.archived).map((o) => row(o, 'Arquivado')).join('') ||
           '<p class="suave">Nenhum astro arquivado.</p>') + '</div>';
-      const arte = $('#abismo').getContext('2d');
-      arte.drawImage(arteDoAbismo(), 0, 0);
       renderArt(resultList);
       return;
     }
@@ -831,41 +1103,106 @@
     results.innerHTML = linhas.join('') || '<p class="suave">Nenhum resultado encontrado.</p>';
     renderArt(results);
   }
+  // Duas fitas nas cores dos pais, atrás dos planetas da prévia.
+  function helice(corA, corB) {
+    const fita = (fase) => 'M' + Array.from({ length: 41 }, (_, i) =>
+      (i * 10) + ' ' + (50 + 30 * Math.sin(i * .47 + fase)).toFixed(1)).join('L');
+    const degraus = Array.from({ length: 20 }, (_, i) => {
+      const y = 30 * Math.sin((i * 2 + 1) * .47);
+      return '<path d="M' + (i * 20 + 10) + ' ' + (50 + y).toFixed(1) + 'V' + (50 - y).toFixed(1) + '" stroke="#fff" opacity=".28"/>';
+    }).join('');
+    return '<svg viewBox="0 0 400 100" preserveAspectRatio="none" fill="none" stroke-width="1.6" aria-hidden="true">' + degraus +
+      '<path d="' + fita(0) + '" stroke="' + corA + '"/><path d="' + fita(Math.PI) + '" stroke="' + corB + '"/></svg>';
+  }
+
   function fundir(o) {
-    const ideias = ativos(universe).filter((par) => par.kind === 'idea' && par.id !== o.id);
-    if (!ideias.length) {
+    const pares = ativos(universe).filter((par) => par.id !== o.id);
+    if (!pares.length) {
       openPanel('Fundir ideias', '<p>Crie outra ideia para combinar com esta.</p>');
       return;
     }
-    openPanel('Fundir ideias', '<form class="pilha"><p>Crie uma nova ideia a partir de ' + esc(o.title) +
-      '. As duas ideias continuam no universo e aparecem como fontes.</p><div class="campo-form"><label for="origem-fusao">Combinar com</label>' +
+    const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
+    openPanel(o.kind === 'idea' ? 'Fundir ideias' : 'Fundir com outro astro', '<form class="pilha"><p>Crie um novo mundo a partir de ' + esc(o.title) +
+      '. Os dois astros continuam no universo e aparecem como fontes.</p><div class="campo-form"><label for="origem-fusao">Combinar com</label>' +
       '<select name="origem" id="origem-fusao" required>' +
-      ideias.map((par) => '<option value="' + par.id + '">' + esc(par.title) + '</option>').join('') +
-      '</select></div><label>Nome da nova ideia<input name="titulo" maxlength="72" required></label>' +
+      pares.map((par) => '<option value="' + par.id + '">' + esc(par.title) + (par.kind === 'project' ? ' · projeto' : '') + '</option>').join('') +
+      '</select></div><div class="dna" id="dna"></div><ul class="dna-heranca" id="dna-heranca" aria-live="polite"></ul>' +
+      '<div class="dna-escolhas" id="dna-escolhas"></div>' +
+      '<label>Nome do novo mundo<input name="titulo" maxlength="72" required></label>' +
       '<label>Como essas ideias se combinam?<textarea name="descricao" maxlength="4000" rows="3"></textarea></label>' +
-      '<div>' + saveButton('Criar ideia combinada') + '</div></form>', (form) => {
+      '<div>' + saveButton('Criar mundo combinado') + '</div></form>', (form) => {
       const titulo = form.get('titulo').trim();
       if (!titulo) throw new Error('Digite o nome da nova ideia.');
-      const origem = Number(form.get('origem'));
-      if (!ideias.some((par) => par.id === origem)) throw new Error('Escolha uma ideia para combinar.');
-      const nova = capturar(universe, titulo);
-      nova.note = form.get('descricao').trim();
-      nova.sources = [o.id, origem];
+      const par = pares.find((astro) => astro.id === Number(form.get('origem')));
+      if (!par || par.archived || o.archived) throw new Error('Escolha um astro ativo para combinar.');
+      const documento = universe, retomar = universe.resumeId;
+      const nova = fundirAstros(universe, o, par, {
+        titulo, nota: form.get('descricao').trim(), tarefas: form.has('tarefas'), conexoes: form.has('conexoes'),
+      });
       update();
       detail(nova);
-      if (!movimentoReduzido()) {
-        const arte = $('#detalhe .cabecalho-astro canvas');
-        const fusao = document.createElement('div');
-        fusao.className = 'fusao-animacao';
-        fusao.ariaHidden = 'true';
-        fusao.innerHTML = canvas('idea', o.color, o.id) + canvas('idea', objeto(universe, origem).color, origem);
-        arte.after(fusao);
-        renderArt(fusao);
-        fusao.firstElementChild.addEventListener('animationend', () => fusao.remove(), { once: true });
-        arte.classList.add('ideia-combinada');
-      }
-      notice('Ideias combinadas');
+      if (!mapa3D) animarFusao2D(o, par);
+      notice('Mundos combinados', () => {
+        if (universe !== documento) return;
+        if (!desfazerFusao(universe, nova)) return notice('Outra fusão já usa esta ideia. Arquive a mais nova primeiro.');
+        if (universe.resumeId === nova.id) universe.resumeId = retomar;
+        view = 'mapa';
+        update();
+        detail(o);
+        notice('Fusão desfeita');
+      });
+      animarAstros([nova, o, par], 'fusao');
     }, 'select');
+    const formulario = panel.querySelector('form');
+    // A prévia usa o mesmo id e as mesmas regras da criação: o mundo confirmado é o que apareceu aqui.
+    function prever(trocouPar) {
+      const par = objeto(universe, Number(formulario.elements.origem.value));
+      const heranca = herancaDaFusao(universe, o, par);
+      if (trocouPar) {
+        const opcao = (nome, texto) => '<label><input type="checkbox" name="' + nome + '" checked><span>' + texto + '</span></label>';
+        $('#dna-escolhas').innerHTML =
+          (heranca.tarefas.length ? opcao('tarefas', 'Levar ' + plural(heranca.tarefas.length, 'tarefa', 'tarefas')) : '') +
+          (heranca.vizinhos.length ? opcao('conexoes', 'Levar ' + plural(heranca.vizinhos.length, 'conexão', 'conexões')) : '');
+      }
+      const tipo = o.kind === 'project' || par.kind === 'project' ? 'project' : 'idea';
+      const filho = {
+        id: universe.nextId, tipo, cor: o.color, editadoEm: Date.now(),
+        tarefas: formulario.elements.tarefas?.checked ? heranca.tarefas : [],
+        pais: [retratar(universe, o, 1), retratar(universe, par, 1)],
+      };
+      const mundo = OficinaHome.descreverMundo(filho);
+      const origens = [o, par].flatMap((astro) => astro.sources.map((id) => objeto(universe, id)?.title)).filter(Boolean);
+      $('#dna').innerHTML = helice(palette[o.color], palette[par.color]) + canvas(o.kind, o.color, o.id) +
+        canvas(tipo, o.color, 0) + canvas(par.kind, par.color, par.id);
+      $('#dna').children[2].retrato = filho;
+      // O desenho 2D não mostra relevo, anéis herdados nem luas. A descrição só aparece com o modelo 3D.
+      $('#dna-heranca').innerHTML = (!mapa3D ? '' : '<li><strong>Novo mundo</strong> · ' + mundo.superficie + ', ' + mundo.ar +
+        (mundo.aneis ? ', com anéis' : '') + (mundo.luas ? ', ' + plural(mundo.luas, 'lua', 'luas') : '') + '</li>') +
+        '<li><strong>Fontes</strong> · ' + esc(o.title) + ' e ' + esc(par.title) +
+        (origens.length ? '. Elas já vinham de ' + esc([...new Set(origens)].join(', ')) : '') + '</li>' +
+        (heranca.vizinhos.length ? '<li><strong>Conexões dos dois</strong> · ' + esc(heranca.vizinhos.map((id) => objeto(universe, id).title).join(', ')) + '</li>' : '') +
+        ([o, par].some((astro) => astro.textos?.length) ? '<li>Os textos continuam nos projetos de origem.</li>' : '');
+      renderArt($('#dna'));
+    }
+    formulario.addEventListener('change', (e) => {
+      if (e.target.name === 'origem') prever(true);
+      else if (e.target.name === 'tarefas') prever(false);
+    });
+    prever(true);
+  }
+
+  // Sem WebGL, a fusão continua com a animação simples do detalhe.
+  function animarFusao2D(a, b) {
+    if (movimentoReduzido()) return;
+    const arte = $('#detalhe .cabecalho-astro canvas');
+    const fusao = document.createElement('div');
+    fusao.className = 'fusao-animacao';
+    fusao.ariaHidden = 'true';
+    fusao.innerHTML = canvas(a.kind, a.color, a.id) + canvas(b.kind, b.color, b.id);
+    arte.after(fusao);
+    renderArt(fusao);
+    fusao.firstElementChild.addEventListener('animationend', () => fusao.remove(), { once: true });
+    arte.classList.add('ideia-combinada');
   }
 
   function download() {
@@ -888,6 +1225,9 @@
     notice('Download solicitado · confira o arquivo no navegador');
   }
   function replace(next, message, revisao = 0, acervo) {
+    explorador.encerrar({ devolverFoco: false });
+    $('#descobertas')?.close();
+    descartes = new Set();
     estudio.flush();
     if (acervo) estudio.carregar(acervo);
     gestos.orbitas.limpar();
@@ -953,25 +1293,60 @@
       controles().forEach((controle) => { controle.disabled = false; });
     }
   }
-  function abrirIntegracoes({ estudio = false } = {}) {
+  // O agente de IA entra na Oficina pelo servidor MCP. Sem servidor não há onde
+  // ele se conectar, e a tela diz isso em vez de esconder o caminho.
+  function conectarAgente() {
+    if (!servidorDisponivel) {
+      openPanel('Conectar meu agente', '<div class="pilha"><p>A conexão direta <strong>precisa do servidor da Oficina</strong>. ' +
+        (demoEstatica ? 'Esta demonstração roda só no seu navegador' : appAndroid ? 'O app do Android funciona sem internet' : 'Esta cópia foi aberta direto do arquivo') +
+        ', então um agente não tem onde se conectar.</p>' +
+        '<p>Com o servidor ligado, esta tela cria um acesso MCP para o seu agente. Ele passa a sugerir conexões em Descobertas e a entregar materiais no Estúdio. ' +
+        '<a href="https://github.com/brendazzztech/oficina-de-mundos/blob/main/docs/v3-inicio.md#conexão-direta-com-servidor" target="_blank" rel="noopener">Como ligar o servidor</a></p>' +
+        '<p>Aqui você já pode usar o agente pelo Estúdio: copie o pedido, cole na conversa dele e traga a resposta em <strong>Colar entrega</strong>.</p>' +
+        '<div>' + button('estudio', 'edit', 'Abrir Estúdio', 'primario') + '</div></div>');
+      return;
+    }
+    if (perfil.servidor) abrirIntegracoes(true);
+    else vincularServidor(() => abrirIntegracoes(true));
+  }
+  function abrirIntegracoes(agente = false) {
     if (!perfil?.servidor) return;
     const caminho = 'mcp/tokens';
-    openPanel(estudio ? 'Conectar meu agente' : 'Integrações MCP', '<div class="pilha" id="integracoes-mcp">' +
-      (estudio ? '<p>Configure o endereço da Oficina e o token no conector MCP do seu agente. Habilite listar_pedidos_estudio e entregar_no_estudio para que ele busque pedidos e entregue os materiais nesta conta.</p>' :
-        '<p>Gere um token para conectar a Zapia ou outro cliente MCP ao seu universo.</p>') +
-      '<label>Endereço do servidor MCP<input id="endereco-mcp" readonly></label>' +
-      '<form class="pilha"><label>Nome do token<input name="nome" placeholder="' + (estudio ? 'Meu agente de pesquisa' : 'Zapia') +
-      '" maxlength="60" required></label>' +
-      '<div>' + saveButton('Gerar token') + '</div></form>' +
-      '<div class="pilha" id="token-emitido" hidden>' +
-      '<p role="status">Copie o token agora. Ele só aparece uma vez e dá acesso ao seu universo pelo MCP.</p>' +
-      '<label>Token de acesso<input id="segredo-mcp" readonly autocomplete="off" spellcheck="false"></label>' +
-      '<div class="acoes"><button type="button" id="copiar-token">Copiar token</button><span role="status" id="status-copia"></span></div></div>' +
-      '<h3>Tokens ativos</h3><p class="suave" id="status-tokens" role="status">Carregando tokens…</p>' +
+    const endereco = new URL('./mcp', location.href);
+    const campo = (id, rotulo, dica = '') => '<label>' + rotulo + '<input id="' + id + '" readonly autocomplete="off" spellcheck="false">' + dica + '</label>';
+    const copiar = (id, rotulo, cls = '') => '<button type="button" data-copiar="' + id + '" class="' + cls + '">' + rotulo + '</button>';
+    const daqui = ['127.0.0.1', 'localhost', '[::1]'].includes(endereco.hostname) ?
+      '<p class="suave">Este endereço só funciona neste computador. Um agente que roda na nuvem precisa de uma Oficina publicada em HTTPS.</p>' : '';
+    openPanel(agente ? 'Conectar meu agente' : 'Integrações MCP', '<div class="pilha" id="integracoes-mcp">' +
+      (agente ? '<p class="estado-agente" role="status" data-estado="abrindo"><i aria-hidden="true"></i><span>Verificando conexões…</span></p>' +
+        '<div id="agente-pronto" hidden>' + button('discover', 'discover', 'Abrir Descobertas', 'primario') + '</div>' +
+        '<p>Seu agente de IA lê o que você enviar, sugere conexões em Descobertas e entrega materiais no Estúdio. Nenhuma conexão entra no mapa sem a sua aprovação.</p>' :
+        '<p>Escolha o que um cliente MCP poderá fazer no seu universo.</p>' + campo('endereco-mcp', 'Endereço do servidor MCP')) +
+      '<form class="pilha"><label>' + (agente ? 'Nome do agente' : 'Nome do token') + '<input name="nome" placeholder="' +
+      (agente ? 'Como você chama esse agente' : 'Leitor do Estúdio') + '" maxlength="60" required></label>' +
+      '<fieldset id="permissoes-mcp" aria-describedby="aviso-permissoes"><legend>O que ele pode fazer</legend>' +
+      '<div id="opcoes-mcp"></div></fieldset>' +
+      '<small role="status" id="aviso-permissoes">Carregando permissões…</small>' +
+      '<div>' + saveButton(agente ? 'Criar conexão' : 'Gerar token') + '</div></form>' +
+      '<div class="pilha" id="token-emitido" hidden>' + (agente ?
+        '<h3 tabindex="-1" id="titulo-emitido"></h3><p>Cole esta configuração no agente. O token só aparece agora. Guarde na configuração dele, nunca na conversa.</p>' +
+        '<label>Configuração MCP<textarea id="config-mcp" readonly rows="11" spellcheck="false"></textarea></label>' +
+        '<div class="acoes">' + copiar('config-mcp', 'Copiar configuração', 'primario') + '<span role="status" id="status-copia"></span></div>' +
+        '<details class="a-mao"><summary>Preencher campo por campo</summary><div class="pilha"><p>Transporte Streamable HTTP, com o cabeçalho <code>Authorization: Bearer</code> e o token.</p>' +
+        campo('endereco-mcp', 'Endereço') + '<div>' + copiar('endereco-mcp', 'Copiar endereço') + '</div>' +
+        campo('segredo-mcp', 'Token de acesso') + '<div>' + copiar('segredo-mcp', 'Copiar token') + '</div></div></details>' + daqui :
+        '<p role="status">Copie o token agora. Ele só aparece uma vez e permite apenas as ações escolhidas.</p>' +
+        campo('segredo-mcp', 'Token de acesso') +
+        '<div class="acoes">' + copiar('segredo-mcp', 'Copiar token') + '<span role="status" id="status-copia"></span></div>') + '</div>' +
+      '<h3>' + (agente ? 'Conexões criadas' : 'Tokens ativos') + '</h3><p class="suave" id="status-tokens" role="status">Carregando…</p>' +
       '<ul id="lista-tokens" class="tokens-mcp"></ul></div>', gerar);
     const area = $('#integracoes-mcp');
     const formulario = area.querySelector('form');
     const botaoGerar = formulario.querySelector('button');
+    const escolhas = $('#permissoes-mcp');
+    const aviso = $('#aviso-permissoes');
+    const rotulos = new Map();
+    escolhas.addEventListener('change', atualizarGeracao);
     const lista = $('#lista-tokens');
     const status = $('#status-tokens');
     const erro = $('#erro');
@@ -980,16 +1355,20 @@
     const statusCopia = $('#status-copia');
     const data = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
     const aberto = () => panel.open && area.isConnected;
-    let tokens = [], limite = 0, ocupado = true;
+    const estado = area.querySelector('.estado-agente');
+    let tokens = [], limite = 0, ocupado = true, espera = 3000, relogio;
     botaoGerar.disabled = true;
-    $('#endereco-mcp').value = new URL('./mcp', location.href).href;
-    $('#copiar-token').addEventListener('click', async () => {
+    $('#endereco-mcp').value = endereco.href;
+    area.addEventListener('click', async (event) => {
+      const alvo = event.target.closest('[data-copiar]');
+      if (!alvo) return;
+      const origem = $('#' + alvo.dataset.copiar);
       try {
-        await navigator.clipboard.writeText(segredo.value);
-        statusCopia.textContent = 'Token copiado';
+        await navigator.clipboard.writeText(origem.value);
+        statusCopia.textContent = 'Copiado';
       } catch {
-        segredo.select();
-        statusCopia.textContent = 'Copie o token selecionado.';
+        origem.select();
+        statusCopia.textContent = 'Copie o texto selecionado.';
       }
     });
     lista.addEventListener('click', (event) => {
@@ -998,16 +1377,72 @@
     });
     void carregar();
 
+    function mostrarPermissoes(disponiveis) {
+      if (!Array.isArray(disponiveis) || !disponiveis.length) {
+        throw new Error('Atualize o servidor da Oficina para escolher permissões.');
+      }
+      for (const p of disponiveis) rotulos.set(p.id, p.rotulo);
+      $('#opcoes-mcp').innerHTML = [true, false].map(leitura =>
+        '<fieldset><legend>' + (leitura ? 'Leitura' : 'Alterações') + '</legend>' +
+        disponiveis.filter(p => p.leitura === leitura).map(p =>
+          '<label><input type="checkbox" name="permissoes" value="' + esc(p.id) + '"' +
+          ((agente ? p.agente : p.padrao) ? ' checked' : '') + '>' + esc(p.rotulo) + '</label>'
+        ).join('') + '</fieldset>'
+      ).join('');
+    }
+    function atualizarGeracao() {
+      const marcada = escolhas.querySelector('input:checked');
+      botaoGerar.disabled = ocupado || !marcada || tokens.length >= limite;
+      aviso.textContent = !rotulos.size ? 'Permissões indisponíveis. Abra as integrações novamente.' :
+        !marcada ? 'Marque pelo menos uma permissão.' :
+        tokens.length >= limite ? 'Limite atingido. Revogue uma conexão para criar outra.' :
+        'Para mudar as permissões depois, crie outra conexão e revogue a anterior.';
+    }
     function desenharLista() {
-      status.textContent = tokens.length ? tokens.length + ' de ' + limite + ' tokens ativos' : 'Nenhum token ativo';
-      lista.innerHTML = tokens.map(({ id, nome, criadoEm, ultimoUso }) =>
-        '<li><div><strong>' + esc(nome) + '</strong><small>Criado em ' + data.format(new Date(criadoEm)) +
-        ' · ' + (ultimoUso ? 'Último uso em ' + data.format(new Date(ultimoUso)) : 'Ainda sem uso') +
-        '</small></div><button type="button" data-token-id="' + esc(id) + '" aria-label="Revogar token ' +
+      status.textContent = tokens.length ? tokens.length + ' de ' + limite : 'Nenhuma por enquanto';
+      lista.innerHTML = tokens.map(({ id, nome, criadoEm, ultimoUso, permissoes }) =>
+        '<li><div><strong>' + esc(nome) + '</strong><small>Criada em ' + data.format(new Date(criadoEm)) +
+        ' · ' + (ultimoUso ? 'Último contato em ' + data.format(new Date(ultimoUso)) : 'Ainda sem contato') +
+        '</small><small>Permissões: ' + esc(permissoes.map(id => rotulos.get(id)).join(' · ') || 'Sem acesso') +
+        '</small></div><button type="button" data-token-id="' + esc(id) + '" aria-label="Revogar conexão de ' +
         esc(nome) + '">Revogar</button></li>').join('');
+      desenharEstado();
+    }
+    // Conectado quer dizer que o agente já entrou com o token, não que ele está atento agora.
+    function desenharEstado() {
+      if (!estado) return;
+      const novo = tokens.find(item => item.id === emitido.dataset.tokenId);
+      const agentes = tokens.filter(item => item.permissoes.some(id => /^(descobertas|estudio):/.test(id)));
+      const alvo = novo ?? agentes.filter(item => item.ultimoUso).sort((a, b) => b.ultimoUso.localeCompare(a.ultimoUso))[0] ?? agentes[0];
+      const situacao = !alvo ? 'vazio' : alvo.ultimoUso ? 'conectado' : 'esperando';
+      const texto = !alvo ? 'Nenhum agente conectado' : alvo.ultimoUso ?
+        alvo.nome + ' conectado. Último contato em ' + data.format(new Date(alvo.ultimoUso)) :
+        'Esperando o primeiro contato de ' + alvo.nome;
+      if (estado.dataset.estado !== situacao) estado.dataset.estado = situacao;
+      const legenda = estado.querySelector('span');
+      if (legenda.textContent !== texto) legenda.textContent = texto;
+      $('#agente-pronto').hidden = !(alvo?.ultimoUso && alvo.permissoes.includes('descobertas:sugerir'));
+      clearTimeout(relogio);
+      if (situacao === 'esperando') relogio = setTimeout(acompanhar, espera);
+    }
+    async function acompanhar() {
+      if (!aberto()) return;
+      if (!ocupado && !document.hidden) {
+        try {
+          const resposta = await solicitarApi(caminho);
+          if (!aberto()) return;
+          if (!ocupado && JSON.stringify(resposta.tokens) !== JSON.stringify(tokens)) {
+            tokens = resposta.tokens;
+            return desenharLista();
+          }
+        } catch { /* Uma verificação perdida se resolve na próxima. */ }
+        espera = Math.min(15000, espera * 1.15);
+      }
+      if (aberto()) relogio = setTimeout(acompanhar, espera);
     }
     async function executar(operacao) {
       ocupado = true;
+      escolhas.disabled = true;
       botaoGerar.disabled = true;
       lista.querySelectorAll('button').forEach((botao) => { botao.disabled = true; });
       erro.textContent = '';
@@ -1017,7 +1452,8 @@
       } finally {
         ocupado = false;
         if (aberto()) {
-          botaoGerar.disabled = tokens.length >= limite;
+          escolhas.disabled = false;
+          atualizarGeracao();
           lista.querySelectorAll('button').forEach((botao) => { botao.disabled = false; });
         }
       }
@@ -1027,41 +1463,56 @@
         status.textContent = '';
         const resultado = await solicitarApi(caminho);
         if (!aberto()) return;
+        mostrarPermissoes(resultado.permissoesDisponiveis);
         ({ tokens, limite } = resultado);
         desenharLista();
       });
     }
     async function gerar(form) {
-      if (ocupado || tokens.length >= limite) return;
+      const permissoes = form.getAll('permissoes');
+      if (ocupado || !permissoes.length || tokens.length >= limite) return;
       await executar(async () => {
         const { token, credencial } = await solicitarApi(caminho, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ nome: form.get('nome') }),
+          body: JSON.stringify({ nome: form.get('nome'), permissoes }),
         });
         if (!aberto()) return;
         tokens.unshift(credencial);
+        emitido.dataset.tokenId = credencial.id;
+        espera = 3000;
         desenharLista();
         formulario.reset();
         segredo.value = token;
-        emitido.dataset.tokenId = credencial.id;
         emitido.hidden = false;
         statusCopia.textContent = '';
-        segredo.focus();
-        segredo.select();
+        if (!agente) {
+          segredo.focus();
+          segredo.select();
+          return;
+        }
+        formulario.hidden = true;
+        $('#titulo-emitido').textContent = 'Passe para ' + credencial.nome;
+        $('#config-mcp').value = JSON.stringify({ mcpServers: { 'oficina-de-mundos': {
+          type: 'http', url: endereco.href, headers: { Authorization: 'Bearer ' + token },
+        } } }, null, 2);
+        $('#titulo-emitido').focus();
       });
     }
     async function revogar(botao) {
       const id = botao.dataset.tokenId;
       const credencial = tokens.find((item) => item.id === id);
-      if (ocupado || !credencial || !confirm('Revogar o token “' + credencial.nome + '”? A integração que o usa perde o acesso.')) return;
+      if (ocupado || !credencial || !confirm('Revogar a conexão de “' + credencial.nome + '”? Quem usa esse token perde o acesso.')) return;
       await executar(async () => {
         await solicitarApi(caminho + '/' + id, { method: 'DELETE' });
         if (!aberto()) return;
         tokens = tokens.filter((item) => item.id !== id);
         if (emitido.dataset.tokenId === id) {
           segredo.value = '';
+          if (agente) $('#config-mcp').value = '';
+          delete emitido.dataset.tokenId;
           emitido.hidden = true;
+          formulario.hidden = false;
         }
         desenharLista();
         formulario.elements.nome.focus();
@@ -1125,7 +1576,8 @@
     catch (error) { if (erro.isConnected) erro.textContent = error.message; }
     finally {
       submetendo = false;
-      if (botao?.isConnected) botao.disabled = false;
+      // O formulário de tokens controla o próprio limite e a seleção obrigatória.
+      if (botao?.isConnected && !botao.closest('#integracoes-mcp')) botao.disabled = false;
     }
   });
   panel.addEventListener('cancel', (e) => {
@@ -1142,6 +1594,7 @@
     const o = objeto(universe, detalheAtual);
     const task = { id: universe.nextId++, text, done: false };
     o.tasks.push(task);
+    registrarEdicao(o);
     update();
     $('#tarefa-' + task.id + ' input').focus();
   });
@@ -1149,11 +1602,13 @@
     if (!e.target.matches('[data-task]')) return;
     const owner = objeto(universe, Number(e.target.dataset.owner));
     const id = Number(e.target.dataset.task);
+    registrarEdicao(owner);
     owner.tasks.find((t) => t.id === id).done = e.target.checked;
     update();
     const tarefa = $('#tarefa-' + id);
     if (e.target.checked && !movimentoReduzido()) tarefa.classList.add('tarefa-concluida');
     tarefa.querySelector('input').focus({ preventScroll: true });
+    if (e.target.checked && owner.tasks.every((t) => t.done)) animarAstros([owner], 'supernova');
   });
   resultList.addEventListener('input', (e) => {
     if (e.target.id === 'pesquisa-lista') pesquisa = e.target.value;
@@ -1168,6 +1623,7 @@
     const o = objeto(universe, Number(id));
     switch (command) {
       case 'estudio':
+        if (panel.contains(target)) closePanel();
         if (view !== 'estudio') {
           show('estudio', null, true);
           estudio.abrir();
@@ -1236,6 +1692,16 @@
       case 'linkServer': vincularServidor(); break;
       case 'logout': void sairDoPerfil(); break;
       case 'undo': desfazer?.(); break;
+      case 'discover':
+        if (panel.contains(target)) {
+          closePanel();
+          if (view !== 'mapa') show('mapa');
+        }
+        revisarDescobertas();
+        break;
+      case 'explorar': explorarNoMapa(); break;
+      case 'conectarAgente': conectarAgente(); break;
+      case 'atalho': atravessar(Number(id)); break;
       case 'examples': confirmReplacement(universoExemplo(), 'Exemplos abertos'); break;
       case 'resume': {
         const resume = objeto(universe, universe.resumeId);
@@ -1323,9 +1789,11 @@
             const name = form.get('name').trim();
             if (!name) throw new Error('Digite o nome da galáxia.');
             const id = universe.nextId++;
-            universe.galaxies.push({ id, name, color: id % 6, members: [] });
+            const nova = { id, name, color: id % 6, members: [] };
+            universe.galaxies.push(nova);
             closePanel();
             update();
+            animarAstros([nova]);
           }, 'input');
         break;
     }
@@ -1361,6 +1829,8 @@
     if (perfil) notice(event.detail);
   });
   globalThis.voltarNaOficina = () => {
+    if ($('#descobertas')?.open) { $('#descobertas').close(); return true; }
+    if (!panel.open && explorador.encerrar()) return true;
     if (mapa3D?.cancelar()) return true;
     if ($('#recuperacao').open) { $('#recuperacao').close(); return true; }
     if (panel.open) { if (!submetendo) closePanel(true); return true; }

@@ -141,6 +141,8 @@ public final class OficinaActivity extends ComponentActivity {
             }
 
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest pedido) {
+                // As fotografias do céu vão embutidas no script como data:, sem acesso à rede.
+                if ("data".equals(pedido.getUrl().getScheme())) return null;
                 WebResourceResponse resposta = assets.shouldInterceptRequest(pedido.getUrl());
                 return resposta != null ? resposta : new WebResourceResponse(
                     "text/plain", "UTF-8", 404, "Not Found", Collections.emptyMap(),

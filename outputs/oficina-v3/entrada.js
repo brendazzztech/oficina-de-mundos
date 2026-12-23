@@ -1,4 +1,4 @@
-function entradaDePerfil(abrirPerfil) {
+function entradaDePerfil(abrirPerfil, preparar) {
   const tela = $('#entrada');
   const form = $('#entrada-form');
   const nome = $('#nome-perfil');
@@ -9,17 +9,34 @@ function entradaDePerfil(abrirPerfil) {
   const entrar = $('#entrar');
   const esqueci = $('#esqueci');
   const recuperar = $('#recuperacao');
-  if (demoEstatica) {
-    tela.querySelector('.aviso-demo').hidden = false;
-    esqueci.textContent = 'Esqueci meu PIN ou quero apagar o perfil';
-    recuperar.querySelector('h2').textContent = 'Apagar perfil local';
-  }
   const modos = [...tela.querySelectorAll('[data-modo]')];
   let modo = 'entrar', pin = '', ocupado = false;
 
   const arte = $('#planeta-entrada').getContext('2d');
   arte.translate(210, 141);
   paintObject(arte, { id: 17, kind: 'project', color: 0, tasks: [] }, 96);
+
+  if (demoEstatica) {
+    tela.querySelector('.aviso-demo').hidden = false;
+    esqueci.textContent = 'Esqueci meu PIN ou quero apagar o perfil';
+    recuperar.querySelector('h2').textContent = 'Apagar perfil local';
+  }
+  // O nascer do sol só ocupa a GPU enquanto a entrada está aberta.
+  let capa, preparo;
+  function abrirCapa() {
+    if (capa) return;
+    try { capa = OficinaHome.criarCapa(tela.querySelector('.entrada-marca'), random(61), movimentoReduzido); }
+    catch (falha) { console.warn('Usando a entrada 2D.', falha); }
+    tela.classList.toggle('com-capa', Boolean(capa));
+    // Onde os shaders compilam em segundo plano, o mapa fica pronto durante o PIN.
+    clearTimeout(preparo);
+    if (capa?.paralelo) preparo = setTimeout(preparar, 700);
+  }
+  function fecharCapa() {
+    clearTimeout(preparo);
+    capa?.remover();
+    capa = null;
+  }
 
   teclado.innerHTML = [...'123456789'].map(tecla).join('') +
     '<button type="button" data-tecla="limpar" class="tecla-secundaria">Limpar</button>' + tecla('0') +
@@ -57,6 +74,7 @@ function entradaDePerfil(abrirPerfil) {
   }
   async function mostrar(ultimoNome = '', novo = false) {
     tela.hidden = false;
+    abrirCapa();
     nome.value = ultimoNome;
     escolher(novo ? 'criar' : 'entrar');
     try {
@@ -105,9 +123,11 @@ function entradaDePerfil(abrirPerfil) {
         }
       }
       tela.hidden = true;
+      fecharCapa();
       abrirPerfil(perfil);
     } catch (falha) {
       tela.hidden = false;
+      abrirCapa();
       erro.textContent = falha.message;
       teclado.querySelector('button').focus();
     } finally {

@@ -1,7 +1,11 @@
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import './home.css';
-export { criarEstrelas } from './estrelas.js';
+export { abrirDescobertas } from './descobertas.jsx';
+export { par, sugerir } from './sugestoes.js';
+export { criarExplorador } from './explorador.js';
+export { descrever as descreverMundo } from './mundo.js';
+export { criarCeu3D, criarCapa } from './ceu3d.js';
 
 function Acao({ comando, icone, texto, classe, somenteIcone, pressionado }) {
   return (
@@ -67,9 +71,14 @@ function Home({ total, grupos, avulsas, retomar, abismo, icones, movendo }) {
     <section className="home-galaxias om:grid om:flex-1 om:min-w-[0px]" aria-labelledby="titulo">
       <div className="campo-orbitas mapa-livre" data-gesto="mover" data-sistema="universo"
         data-editar={movendo || undefined}>
+        <svg className="fios-do-mapa" aria-hidden="true" />
         <div className="home-cabecalho om:absolute om:text-center">
           <h2 id="titulo" tabIndex={-1}>Meu universo</h2>
           <p className="home-resumo">{resumo}</p>
+          {!vazio && <div className="home-passeio">
+            <Acao comando="discover" icone={icones.discover} texto="Descobertas" />
+            <Acao comando="explorar" icone={icones.compass} texto="Explorador" />
+          </div>}
           {vazio && <Acao comando="examples" texto="Explorar exemplos" />}
         </div>
         {grupos.map(grupo => <Grupo key={grupo.id} {...grupo} />)}
@@ -116,3 +125,5 @@ export function criarHome(container) {
 }
 export { criarMapa3D } from './mapa3d.js';
 export { criarOrbitas } from './orbitas.js';
+export { ritmo } from './ritmo.js';
+

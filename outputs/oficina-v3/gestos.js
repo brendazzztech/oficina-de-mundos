@@ -1,13 +1,13 @@
 // Os botões continuam recebendo cliques e foco até o gesto passar do limiar de arrasto.
-function gestosDoMapa(mapa, { mover, conectar, vizinhos, investigar, arquivar, soltarAbismo, animarDisco }) {
+function gestosDoMapa(mapa, { mover, conectar, relacoes, focoAtual, investigar, arquivar, soltarAbismo, animarDisco, iluminar, aoPausar, explorando }) {
   let gesto = null;
   let bloqueiaClique = false;
   let campo = null;
   const layout = new ResizeObserver(atualizarLayout);
   const orbitas = OficinaHome.criarOrbitas({
     reduzido: movimentoReduzido,
-    ocupado: () => gesto || campo?.dataset.gesto !== 'mover' || campo?.hasAttribute('data-editar'),
-    desenharFios: desenhar, animarDisco,
+    ocupado: () => gesto || explorando?.() || campo?.dataset.gesto !== 'mover' || campo?.hasAttribute('data-editar'),
+    desenharFios: desenhar, animarDisco, iluminar, aoPausar,
   });
   const idDe = (elemento) => Number(elemento.dataset.mapaId);
   const orbits = () => [...campo.querySelectorAll('[data-mapa-id]')];
@@ -64,29 +64,75 @@ function gestosDoMapa(mapa, { mover, conectar, vizinhos, investigar, arquivar, s
     return [box.left + box.width / 2, box.top + box.height / 2];
   }
 
-  function desenhar() {
+  // Reaproveita os nós SVG durante as órbitas. Só mudam as coordenadas.
+  let constelacao;
+  function prepararFios() {
     const svg = campo?.querySelector('.fios-do-mapa');
+    constelacao = null;
     if (!svg) return;
-    const [foco, ligados] = vizinhos();
-    if (foco == null && !gesto?.arrastou) {
-      if (svg.hasChildNodes()) svg.replaceChildren();
-      return;
-    }
+    const astros = new Map(orbits().map(o => [idDe(o), o]));
+    const pares = relacoes().filter(({ from, to }) => astros.has(from) && astros.has(to));
+    // Abre espaço para as legendas mesmo quando duas órbitas se cruzam.
+    const legendas = pares.length ? [...astros.values()].map(o => o.querySelector('strong')) : [];
+    svg.innerHTML = '<defs><mask id="recorte-fios" maskUnits="userSpaceOnUse">' +
+      '<rect width="100%" height="100%" fill="white"/>' +
+      '<rect class="recorte" fill="black" rx="6"/>'.repeat(legendas.length) +
+      '</mask></defs><g mask="url(#recorte-fios)">' + pares.map(() =>
+      '<g class="constelacao"><path class="fio-conexao"/><path class="estrela-do-fio"/></g>'
+    ).join('') + '</g><path class="fio-previa"/>';
+    const recortes = [...svg.querySelectorAll('.recorte')].map((rect, i) => ({
+      rect, titulo: legendas[i], legenda: legendas[i].nextElementSibling,
+    }));
+    const linhas = pares.map(({ from, to }, i) => ({
+      from, to, grupo: svg.children[1].children[i], a: astros.get(from), b: astros.get(to),
+    }));
+    constelacao = { linhas, recortes, previa: svg.lastElementChild };
+  }
+
+  function desenhar() {
+    if (!constelacao) return;
+    const { linhas, recortes, previa } = constelacao;
+    const ligando = gesto?.origem && gesto.arrastou && campo.dataset.gesto === 'conectar';
+    if (!linhas.length && !ligando && !previa.hasAttribute('d')) return;
+    const foco = focoAtual();
     const box = campo.getBoundingClientRect();
-    const visiveis = new Map(orbits().filter((o) => !o.hasAttribute('data-absorvido')).map((o) => [idDe(o), o]));
-    const origem = visiveis.get(foco);
-    const fio = ([x, y], [a, b], preview = false) => {
-      const meioX = (x + a) / 2 - box.left;
-      const meioY = (y + b) / 2 - box.top;
-      const curva = Math.min(36, Math.hypot(x - a, y - b) * 0.15);
-      return '<path class="' + (preview ? 'fio-previa' : 'fio-conexao') + '" d="M ' + (x - box.left) + ' ' +
-        (y - box.top) + ' Q ' + meioX + ' ' + (meioY - curva) + ' ' + (a - box.left) + ' ' + (b - box.top) + '"/>';
-    };
-    const paths = origem ? ligados.filter((id) => visiveis.has(id)).map((id) => fio(centro(origem), centro(visiveis.get(id)))) : [];
-    if (gesto?.origem && gesto.arrastou && campo.dataset.gesto === 'conectar') {
-      paths.push(fio(gesto.ancora, gesto.alvo ? centro(gesto.alvo) : gesto.ponto, true));
+    // Com a câmera do explorador, o mapa está ampliado. O SVG usa a medida original.
+    const k = box.width / campo.offsetWidth || 1;
+    const caixas = recortes.map(({ titulo, legenda }) => [titulo.getBoundingClientRect(), legenda.getBoundingClientRect()]);
+    recortes.forEach(({ rect }, i) => {
+      const [titulo, legenda] = caixas[i];
+      const largura = Math.max(titulo.width, legenda.width);
+      rect.setAttribute('x', (titulo.left + (titulo.width - largura)/2 - box.left)/k - 2);
+      rect.setAttribute('y', (titulo.top - box.top)/k - 1);
+      rect.setAttribute('width', largura/k + 4);
+      rect.setAttribute('height', (legenda.bottom - titulo.top)/k + 3);
+    });
+    const pontos = new Map();
+    function ponto(astro) {
+      if (!pontos.has(astro)) pontos.set(astro, centro(astro));
+      return pontos.get(astro);
     }
-    svg.innerHTML = paths.join('');
+    const focoAtivo = linhas.some(l => l.from === foco || l.to === foco);
+    for (const { from, to, grupo, a, b } of linhas) {
+      const ocultar = a.hasAttribute('data-absorvido') || b.hasAttribute('data-absorvido');
+      grupo.style.display = ocultar ? 'none' : '';
+      if (ocultar) continue;
+      const ligado = foco === from || foco === to;
+      grupo.classList.toggle('em-foco', ligado);
+      grupo.classList.toggle('distante', focoAtivo && !ligado);
+      const [ax, ay] = ponto(a), [bx, by] = ponto(b);
+      const x = (ax - box.left)/k, y = (ay - box.top)/k;
+      const dx = (bx - ax)/k, dy = (by - ay)/k;
+      grupo.firstElementChild.setAttribute('d', 'M' + x + ' ' + y + 'l' + dx + ' ' + dy);
+      const estrelas = Math.hypot(dx,dy) > 250 ? [.28,.67] : [.5];
+      grupo.lastElementChild.setAttribute('d', estrelas.map(t =>
+        'M' + (x+dx*t) + ' ' + (y+dy*t-5) + 'l1 4 4 1 -4 1 -1 4 -1 -4 -4 -1 4 -1Z'
+      ).join(''));
+    }
+    if (ligando) {
+      const [x,y] = gesto.ancora, [a,b] = gesto.alvo ? ponto(gesto.alvo) : gesto.ponto;
+      previa.setAttribute('d', 'M' + (x-box.left) + ' ' + (y-box.top) + 'l' + (a-x) + ' ' + (b-y));
+    } else previa.removeAttribute('d');
   }
 
   function alvoEm(x, y, origem) {
@@ -366,6 +412,7 @@ function gestosDoMapa(mapa, { mover, conectar, vizinhos, investigar, arquivar, s
       limpar();
       layout.disconnect();
       campo = mapa.closest('[hidden]') ? null : mapa.querySelector('.mapa-livre, [data-gesto]');
+      prepararFios();
       orbitas.atualizar(campo?.hasAttribute('data-sistema') ? campo : null);
       if (campo) {
         layout.observe(campo);

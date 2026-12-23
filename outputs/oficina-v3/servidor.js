@@ -7,7 +7,7 @@ async function solicitarApi(caminho, opcoes = {}) {
   try {
     resposta = await fetch(new URL('./api/' + caminho, location.href), {
       ...opcoes, credentials: 'same-origin', redirect: 'error', cache: 'no-store',
-      signal: AbortSignal.timeout(15000),
+      signal: opcoes.signal ?? AbortSignal.timeout(15000),
     });
   } catch {
     throw new Error('O servidor não respondeu. Confira a conexão e se a sessão ainda está aberta.');

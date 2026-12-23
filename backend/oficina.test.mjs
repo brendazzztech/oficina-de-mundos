@@ -12,6 +12,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { autenticadorAccess } from './acesso.mjs';
 import { abrirBanco } from './banco.mjs';
 import { criarServidor } from './http.mjs';
+import { permissoesMcp, permissoesOriginais } from './permissoes.mjs';
 
 const origem = 'https://oficina.example';
 const emissor = 'https://equipe-teste.cloudflareaccess.com';
@@ -186,22 +187,33 @@ test('emite, usa e revoga tokens MCP independentes e vinculados à conta web', a
   const tokensUrl = base + '/oficina/oficina-v3/api/mcp/tokens';
   const endpoint = new URL('/oficina/oficina-v3/mcp', base);
   const cookie = 'sessao-a';
-  const emitir = (nome, headers = {}) => fetch(tokensUrl, {
+  const emitir = (nome, headers = {}, permissoes = ['ideias:criar']) => fetch(tokensUrl, {
     method: 'POST',
     headers: { cookie, Origin: origem, 'Content-Type': 'application/json', ...headers },
-    body: JSON.stringify({ nome, titular: 'b' }),
+    body: JSON.stringify({ nome, titular: 'b', permissoes }),
   });
   const revogar = (id, headers = {}) => fetch(tokensUrl + '/' + id, {
     method: 'DELETE', headers: { cookie, Origin: origem, ...headers },
   });
   const bearer = (token) => ({ Authorization: 'Bearer ' + token });
-  assert.equal((await emitir('Zapia', { cookie: '' })).status, 401);
-  assert.equal((await emitir('Zapia', { Origin: 'https://outro.example' })).status, 403);
+  assert.equal((await emitir('Meu agente', { cookie: '' })).status, 401);
+  assert.equal((await emitir('Meu agente', { Origin: 'https://outro.example' })).status, 403);
 
-  const emitido = await emitir('Zapia');
+  for (const permissoes of [null, [], ['estudio:ler', 'estudio:ler'], ['estudio:ler', 'outra'], 'estudio:ler']) {
+    assert.equal((await emitir('Inválido', {}, permissoes)).status, 422);
+  }
+  const semLista = await fetch(tokensUrl, {
+    method: 'POST', headers: { cookie, Origin: origem, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nome: 'Sem permissões' }),
+  });
+  assert.equal(semLista.status, 422);
+  assert.match((await semLista.json()).erro, /permissão/);
+  assert.deepEqual(banco.listarTokensMcp('a'), []);
+  const emitido = await emitir('Meu agente');
   assert.equal(emitido.status, 201);
   assert.equal(emitido.headers.get('cache-control'), 'no-store');
   const { token, credencial } = await emitido.json();
+  assert.deepEqual(credencial.permissoes, ['ideias:criar']);
   const copiaLeitura = new DatabaseSync(arquivo, { readOnly: true });
   try {
     const registro = copiaLeitura.prepare('SELECT * FROM tokens_mcp WHERE id = ?').get(credencial.id);
@@ -227,6 +239,8 @@ test('emite, usa e revoga tokens MCP independentes e vinculados à conta web', a
   assert.deepEqual(banco.ler('b'), { revisao: 0, universo: null });
   assert.deepEqual((await (await fetch(tokensUrl, { headers: { cookie: 'sessao-b' } })).json()).tokens, []);
   const listagem = await (await fetch(tokensUrl, { headers: { cookie } })).json();
+  assert.deepEqual(listagem.permissoesDisponiveis, permissoesMcp);
+  assert.ok(!JSON.stringify(listagem).includes(token));
   const usado = listagem.tokens.find(({ id }) => id === credencial.id);
   assert.deepEqual(usado, { ...credencial, ultimoUso: usado.ultimoUso });
   assert.ok(Number.isFinite(Date.parse(usado.ultimoUso)));
@@ -249,4 +263,104 @@ test('o modo de teste aceita somente o host local configurado', async (t) => {
   t.after(() => server.close());
   const response = await fetch('http://127.0.0.1:' + server.address().port + url);
   assert.equal(response.status, 403);
+});
+
+test('migração preserva tokens antigos, é idempotente e não recupera permissões inválidas', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'oficina-migracao-'));
+  t.after(() => rm(dir, { force: true, recursive: true }));
+  const arquivo = join(dir, 'teste.sqlite3');
+  const db = new DatabaseSync(arquivo);
+  db.exec(`CREATE TABLE tokens_mcp (
+    id TEXT PRIMARY KEY, titular TEXT NOT NULL, nome TEXT NOT NULL, hash BLOB NOT NULL,
+    criadoEm TEXT NOT NULL, ultimoUso TEXT
+  ) STRICT`);
+  const id = randomUUID();
+  const segredo = 'ofm_' + id + '.' + 'x'.repeat(43);
+  db.prepare('INSERT INTO tokens_mcp VALUES (?, ?, ?, ?, ?, NULL)').run(
+    id, 'a', 'Antigo', createHash('sha256').update(segredo).digest(), new Date().toISOString());
+  const originais = ['ideias:criar', 'tarefas:criar', 'estudio:ler', 'estudio:entregar'];
+  assert.deepEqual(permissoesOriginais, originais);
+  let banco = abrirBanco(arquivo);
+  try {
+    assert.deepEqual(banco.autenticarTokenMcp(segredo), { titular: 'a', nome: 'Antigo', permissoes: originais });
+    const outro = banco.gerarTokenMcp('a', 'Novo', ['estudio:ler']);
+    const linhas = () => db.prepare('SELECT * FROM tokens_mcp ORDER BY id').all();
+    const antes = linhas();
+    assert.deepEqual(JSON.parse(antes.find(l => l.id === id).permissoes), originais);
+    banco.fechar();
+    banco = abrirBanco(arquivo);
+    assert.deepEqual(linhas(), antes);
+    assert.deepEqual(banco.autenticarTokenMcp(outro.token).permissoes, ['estudio:ler']);
+    for (const valor of [null, '{', 'null', '[]', '"estudio:ler"', '["estudio:ler","outra"]', '["estudio:ler","estudio:ler"]']) {
+      db.prepare('UPDATE tokens_mcp SET permissoes = ? WHERE id = ?').run(valor, id);
+      banco.fechar();
+      banco = abrirBanco(arquivo);
+      assert.equal(banco.autenticarTokenMcp(segredo), undefined);
+      assert.deepEqual(banco.listarTokensMcp('a').find(t => t.id === id).permissoes, []);
+    }
+  } finally {
+    banco.fechar();
+    db.close();
+  }
+});
+
+test('toda ferramenta MCP tem uma permissão e cada token só lista e executa a sua', async t => {
+  const banco = abrirBanco(':memory:');
+  const server = criarServidor({ banco, origem, autenticarMcp: async () => 'legado' });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    banco.fechar();
+  });
+  const endpoint = new URL('http://127.0.0.1:' + server.address().port + '/oficina/oficina-v3/mcp');
+  const casos = {
+    'estudio:ler': ['listar_pedidos_estudio', {}],
+    'ideias:criar': ['adicionar_ideia', { operacao: randomUUID(), titulo: 'Céu' }],
+    'tarefas:criar': ['adicionar_tarefa', { operacao: randomUUID(), projeto: 1, tarefa: 'Observar' }],
+    'estudio:entregar': ['entregar_no_estudio', { pedido_id: randomUUID(), titulo: 'Observação',
+      blocos: [{ tipo: 'texto', texto: 'Uma estrela.' }] }],
+    'descobertas:ler': ['ler_pedido_descoberta', {}],
+    'descobertas:sugerir': ['sugerir_conexoes', { pedido_id: randomUUID(), pares: [] }],
+  };
+  const catalogo = Object.fromEntries(permissoesMcp.map(p => [p.id, p.ferramenta]));
+  assert.equal(Object.keys(catalogo).length, permissoesMcp.length);
+  assert.deepEqual(catalogo, Object.fromEntries(Object.entries(casos).map(([id, [nome]]) => [id, nome])));
+  async function conectar(token) {
+    const client = new Client({ name: 'teste-escopo', version: '1.0.0' });
+    await client.connect(new StreamableHTTPClientTransport(endpoint, {
+      requestInit: { headers: { Authorization: 'Bearer ' + token } },
+    }));
+    return client;
+  }
+  const legado = await conectar('legado-ficticio');
+  // Uma sessão antiga não ganha ferramentas criadas depois dela.
+  assert.deepEqual((await legado.listTools()).tools.map(t => t.name), permissoesOriginais.map(id => catalogo[id]));
+  await legado.close();
+  const pedido = casos['estudio:entregar'][1].pedido_id;
+  for (const [id, [nome, args]] of Object.entries(casos)) {
+    banco.salvar(id, {version: 1, nextId: 2, resumeId: 1, links: [], galaxies: [],
+      items: [{id: 1, title: 'Teste', note: '', kind: 'project', color: 0, tasks: [], archived: false, sources: []}]}, 0);
+    banco.estudio.publicar(id, { id: pedido, titulo: 'Teste', pedido: 'Observe a estrela.' });
+    banco.descobertas.publicar(id, { id: casos['descobertas:sugerir'][1].pedido_id,
+      ideias: [{ astro: 1, titulo: 'Teste', descricao: '' }, { astro: 2, titulo: 'Céu', descricao: '' }] });
+    const antes = banco.ler(id);
+    const { token } = banco.gerarTokenMcp(id, nome, [id]);
+    const client = await conectar(token);
+    try {
+      assert.deepEqual((await client.listTools()).tools.map(t => t.name), [nome]);
+      for (const [outra, parametros] of Object.values(casos)) {
+        if (outra === nome) continue;
+        const negada = await client.callTool({ name: outra, arguments: parametros });
+        assert.equal(negada.isError, true);
+        assert.match(negada.content[0].text, /not found/);
+      }
+      assert.deepEqual(banco.ler(id), antes);
+      assert.equal(banco.estudio.ler(id, pedido).entrega, null);
+      assert.equal(banco.descobertas.ler(id).pares, null);
+      const aceita = await client.callTool({ name: nome, arguments: args });
+      assert.equal(aceita.isError, undefined, aceita.content[0].text);
+      if (id === 'estudio:ler') assert.equal(aceita.structuredContent.pedidos[0].id, pedido);
+    } finally { await client.close(); }
+  }
 });

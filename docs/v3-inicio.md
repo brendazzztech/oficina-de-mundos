@@ -12,7 +12,7 @@ Este repositório contém a V3 web, o app Android offline e a base nativa iOS. A
 
 Na web e no Android, crie um perfil com nome e PIN de quatro dígitos. As alterações são salvas no armazenamento local do perfil. Use **Configurações** para trocar o nome ou o PIN e sair. A recuperação de PIN pela entrada apaga o perfil local selecionado, incluindo seu universo. Para transferir um universo entre navegadores, aparelhos e plataformas, use **Arquivos → Exportar universo** e **Abrir universo**.
 
-Explore os exemplos para abrir galáxias e astros, ou comece com uma ideia. Abra um projeto e volte à visão geral para encontrar **Retomar de onde parei**. A home usa o mapa animado. Nas telas de trabalho, o fundo é estático e os efeitos aparecem em ações pontuais. A preferência do sistema por movimento reduzido desliga os efeitos.
+Explore os exemplos para abrir galáxias e astros, ou comece com uma ideia. Abra um projeto e volte à visão geral para encontrar **Retomar de onde parei**. A home usa o mapa animado. Nas telas de trabalho, o fundo é estático e os efeitos aparecem em ações pontuais. A preferência do sistema por movimento reduzido ou **Configurações → Reduzir movimentos** desliga os efeitos.
 
 No celular, **Universo**, **Estúdio** e **Acervo** ficam na barra inferior. Abra **Mais opções** para acessar **Arquivos** e **Configurações**. O disco do **Buraco Negro** fica solto na home e nas galáxias. Toque nele para abrir o arquivo ou arraste para movê-lo. Dentro de uma galáxia, passe o disco por cima dos astros para arquivá-los. **Desfazer** recupera todos os astros engolidos no último arrasto. Para conectar astros, ative o ícone de corrente. O arrasto comum e a mãozinha movem os astros e guardam suas posições.
 
@@ -28,14 +28,40 @@ O **Estúdio** guarda páginas com anotações próprias, pedidos em linguagem n
 
 ### Conexão direta com servidor
 
-Cada pessoa pode configurar seu agente se ele aceitar MCP por Streamable HTTP com autenticação Bearer e tiver acesso ao servidor da Oficina. O GitHub Pages funciona apenas com a troca manual.
+Cada pessoa pode conectar seu agente se ele aceitar MCP por Streamable HTTP com autenticação Bearer e tiver acesso ao servidor da Oficina. Um servidor em `127.0.0.1` só atende agentes do mesmo computador. O GitHub Pages e o Android funcionam apenas com a troca manual.
 
-1. Abra **Estúdio → Conectar meu agente**. Vincule o perfil à sua conta no servidor e gere um token para o agente.
-2. No conector MCP do agente, configure o endereço e o token. Habilite `listar_pedidos_estudio` e `entregar_no_estudio`. Guarde o token nas configurações do conector, fora da conversa.
-3. Na página do pedido, escolha **Disponibilizar ao agente** e **Copiar pedido**. Cole a instrução na conversa para que o agente busque o pedido pelo ID, gere o material e entregue na mesma página. Use **Buscar entrega** para atualizar a página.
-4. Para encerrar o acesso, abra **Conectar meu agente** e revogue o token.
+1. Abra **Configurações → Conectar meu agente** e vincule o perfil à sua conta no servidor. O mesmo botão aparece no Estúdio e em Descobertas.
+2. Dê um nome ao agente, confira o que ele pode fazer e selecione **Criar conexão**. O nome aparece nas sugestões que ele enviar.
+3. Copie a configuração para o agente, ou preencha endereço e token campo por campo. O token aparece uma única vez. Guarde nas configurações do agente, fora da conversa.
+4. A tela muda para **conectado** quando o agente faz o primeiro contato. Isso confirma o acesso, não que ele esteja atento agora.
+5. Para encerrar o acesso, volte à mesma tela e use **Revogar**.
 
-Os tokens de uma conta dão acesso às ferramentas MCP dessa conta, inclusive aos pedidos disponibilizados para outros agentes. Cada pedido aceita uma entrega. As anotações pessoais da página ficam no perfil local.
+A configuração tem este formato. Alguns agentes usam outro nome para os campos.
+
+```json
+{
+  "mcpServers": {
+    "oficina-de-mundos": {
+      "type": "http",
+      "url": "https://oficina.example/oficina/oficina-v3/mcp",
+      "headers": { "Authorization": "Bearer ofm_..." }
+    }
+  }
+}
+```
+
+#### Conexões sugeridas em Descobertas
+
+1. Abra **Descobertas** no universo ou em uma galáxia, marque de 2 a 20 ideias e selecione **Enviar seleção**. O servidor guarda os títulos e até 1.200 caracteres de cada descrição, até você cancelar ou enviar outra seleção.
+2. Chame o agente na conversa dele com a frase que a tela mostra. O MCP não avisa o agente sozinho.
+3. A tela se atualiza quando ele responde. Você pode fechar e voltar depois.
+4. Revise cada par, com o motivo e a citação de cada lado, e escolha **Aprovar conexão** ou **Descartar**. **Explorar no mapa** leva a câmera até os dois astros.
+
+#### Materiais no Estúdio
+
+Na página do pedido, escolha **Disponibilizar ao agente** e **Copiar pedido**. Cole a instrução na conversa para que o agente busque o pedido pelo ID, gere o material e entregue na mesma página. Use **Buscar entrega** para atualizar a página.
+
+Cada token libera só as ferramentas escolhidas na criação. Elas valem para a conta toda, inclusive para os pedidos disponibilizados a outros agentes. Cada pedido aceita uma entrega. As anotações pessoais da página ficam no perfil local.
 
 As imagens da home foram redimensionadas e adaptadas para o movimento da cena. A galáxia M74 tem crédito **ESA/Hubble & NASA, R. Chandar**. O campo de Ofiúco tem crédito **ESO/Digitized Sky Survey 2**, com agradecimento a **Davide De Martin**. [M74](https://esahubble.org/images/potw2235a/) · [Ofiúco](https://www.eso.org/public/images/eso1604d/)
 
@@ -74,7 +100,7 @@ npm test
 
 O teste usa o Chrome instalado, perfis descartáveis e o HTML local. Para testar também o servidor de desenvolvimento, use `OFICINA_TEST_URL=http://127.0.0.1:8789/oficina/oficina-v3/ npm test` com o backend local em execução. Para desenvolver, `npm run dev` recompila a cada alteração. Recarregue a página para ver o resultado.
 
-O controlador em `oficina.js` fornece os dados do perfil, recebe comandos e desmonta a raiz React antes de mostrar outras telas. Os gestos continuam compartilhados com o mapa. O campo de estrelas e o giro das galáxias usam o ciclo de desenho do céu em `ceu.js`. As fotos continuam em Canvas 2D.
+O controlador em `oficina.js` fornece os dados do perfil, recebe comandos e desmonta a raiz React antes de mostrar outras telas. Os gestos continuam compartilhados com o mapa. O céu usa Three.js em `ceu3d.js`, com uma versão em Canvas 2D em `ceu.js` para movimento reduzido ou navegador sem WebGL 2.
 
 ## Galáxias e planetas em 3D
 

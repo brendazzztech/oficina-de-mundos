@@ -3,7 +3,9 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import dominio from '../outputs/oficina-v3/universo.js';
+import { prepararDescobertas } from './descobertas.mjs';
 import { prepararEstudio } from './estudio.mjs';
+import { lerPermissoes, permissoesOriginais, permissoesValidas } from './permissoes.mjs';
 
 const { arquivoLimite, lerUniverso, novoUniverso } = dominio;
 export const limiteTokensMcp = 10;
@@ -41,6 +43,20 @@ export function abrirBanco(caminho) {
     ) STRICT;
     CREATE INDEX IF NOT EXISTS tokens_mcp_titular ON tokens_mcp (titular);
   `);
+  // A criação da coluna e a concessão inicial são atômicas. Nunca preencha
+  // permissões nulas em aberturas posteriores, mesmo se o banco estiver corrompido.
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    if (!db.prepare('PRAGMA table_info(tokens_mcp)').all().some(c => c.name === 'permissoes')) {
+      db.exec('ALTER TABLE tokens_mcp ADD COLUMN permissoes TEXT');
+      db.prepare('UPDATE tokens_mcp SET permissoes = ?').run(JSON.stringify(permissoesOriginais));
+    }
+    db.exec('COMMIT');
+  } catch (erro) {
+    db.exec('ROLLBACK');
+    db.close();
+    throw erro;
+  }
   const buscar = db.prepare('SELECT revisao, documento FROM universos WHERE titular = ?');
   const criar = db.prepare(`
     INSERT INTO universos (titular, revisao, documento) VALUES (?, 1, ?)
@@ -53,26 +69,30 @@ export function abrirBanco(caminho) {
   const buscarRecibo = db.prepare('SELECT assinatura, resultado FROM recibos_mcp WHERE titular = ? AND chave = ?');
   const inserirRecibo = db.prepare('INSERT INTO recibos_mcp VALUES (?, ?, ?, ?)');
   const listarTokens = db.prepare(`
-    SELECT id, nome, criadoEm, ultimoUso FROM tokens_mcp WHERE titular = ?
+    SELECT id, nome, criadoEm, ultimoUso, permissoes FROM tokens_mcp WHERE titular = ?
     ORDER BY criadoEm DESC, id
   `);
   const inserirToken = db.prepare(`
-    INSERT INTO tokens_mcp (id, titular, nome, hash, criadoEm)
-    SELECT ?, ?, ?, ?, ?
+    INSERT INTO tokens_mcp (id, titular, nome, hash, criadoEm, permissoes)
+    SELECT ?, ?, ?, ?, ?, ?
     WHERE (SELECT COUNT(*) FROM tokens_mcp WHERE titular = ?) < ?
   `);
   const buscarToken = db.prepare('SELECT hash FROM tokens_mcp WHERE id = ?');
-  const usarToken = db.prepare('UPDATE tokens_mcp SET ultimoUso = ? WHERE id = ? RETURNING titular');
+  const usarToken = db.prepare('UPDATE tokens_mcp SET ultimoUso = ? WHERE id = ? RETURNING titular, nome, permissoes');
   const revogarToken = db.prepare('DELETE FROM tokens_mcp WHERE id = ? AND titular = ?');
   const banco = {
     estudio: prepararEstudio(db),
-    listarTokensMcp: (titular) => listarTokens.all(titular),
-    gerarTokenMcp(titular, nome) {
+    descobertas: prepararDescobertas(db),
+    listarTokensMcp: (titular) => listarTokens.all(titular).map(token => ({
+      ...token, permissoes: lerPermissoes(token.permissoes),
+    })),
+    gerarTokenMcp(titular, nome, permissoes) {
+      if (!permissoesValidas(permissoes)) throw new ComandoRecusado('Permissões inválidas.');
       const id = randomUUID();
       const token = 'ofm_' + id + '.' + randomBytes(32).toString('base64url');
       const criadoEm = new Date().toISOString();
-      const { changes } = inserirToken.run(id, titular, nome, hashToken(token), criadoEm, titular, limiteTokensMcp);
-      if (changes) return { token, credencial: { id, nome, criadoEm, ultimoUso: null } };
+      const { changes } = inserirToken.run(id, titular, nome, hashToken(token), criadoEm, JSON.stringify(permissoes), titular, limiteTokensMcp);
+      if (changes) return { token, credencial: { id, nome, criadoEm, ultimoUso: null, permissoes } };
     },
     autenticarTokenMcp(token) {
       const match = /^ofm_([\da-f-]{36})\.[A-Za-z0-9_-]{43}$/.exec(token);
@@ -80,7 +100,10 @@ export function abrirBanco(caminho) {
       const id = match[1];
       const registro = buscarToken.get(id);
       if (!timingSafeEqual(hashToken(token), registro?.hash ?? hashAusente) || !registro) return;
-      return usarToken.get(new Date().toISOString(), id)?.titular;
+      const uso = usarToken.get(new Date().toISOString(), id);
+      if (!uso) return;
+      const permissoes = lerPermissoes(uso.permissoes);
+      if (permissoes.length) return { titular: uso.titular, nome: uso.nome, permissoes };
     },
     revogarTokenMcp: (titular, id) => revogarToken.run(id, titular).changes > 0,
     ler(titular) {

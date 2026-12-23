@@ -6,17 +6,52 @@ Organize ideias e projetos em um mapa de galáxias. Uma ideia pode pertencer a v
 
 **V3 em desenvolvimento** · [Guia de uso](docs/v3-inicio.md) · [Backend e MCP](backend/LEIA-ME.md) · [GPL-3.0-only](LICENSE)
 
-![Tela inicial da Oficina com as galáxias Viagens, Natureza e Criação e uma área de ideias avulsas](docs/universo-v3.jpg)
+![Tela inicial da Oficina com as galáxias Viagens, Natureza e Criação, o Buraco Negro e uma ideia avulsa](docs/prints/desktop-universo.webp)
 
 Imagens adaptadas para a cena — [ESA/Hubble & NASA, R. Chandar](https://esahubble.org/images/potw2235a/) · [ESO/Digitized Sky Survey 2. Acknowledgement: Davide De Martin](https://www.eso.org/public/images/eso1604d/)
 
+## Um universo que mostra o estado das ideias
+
+Cada astro é um planeta 3D gerado a partir da cor e do `id` da ideia. Projetos têm anéis e um arco de progresso. Tarefas concluídas viram luas. Ideias paradas há mais de 30 dias esfriam aos poucos. Arrastar um astro para o Buraco Negro arquiva, e **Desfazer** traz de volta.
+
+| Galáxia | Projeto |
+| --- | --- |
+| ![Galáxia Viagens com quatro planetas em órbita de uma estrela](docs/prints/desktop-galaxia.webp) | ![Projeto Atlas de viagens com planeta, anéis e luas](docs/prints/desktop-planeta.webp) |
+| **Fusão com prévia** | **Explorador** |
+| ![Painel de fusão com a prévia do planeta filho entre os dois pais](docs/prints/desktop-fusao.webp) | ![Explorador ligando Podcast e Diário de bordo com uma corrente de luz](docs/prints/desktop-explorador.webp) |
+
+| Buraco Negro | Meteoro | Supernova |
+| --- | --- | --- |
+| ![Planeta espiralando para o Buraco Negro](docs/prints/cena-buraco-negro.webp) | ![Meteoro caindo em um mundo novo](docs/prints/cena-meteoro.webp) | ![Supernova em volta de um projeto concluído](docs/prints/cena-supernova.webp) |
+
+| Universo no celular | Galáxia no celular | Explorador no celular |
+| --- | --- | --- |
+| ![Universo em tela de celular](docs/prints/mobile-universo.webp) | ![Galáxia Viagens em tela de celular](docs/prints/mobile-galaxia.webp) | ![Explorador em tela de celular](docs/prints/mobile-explorador.webp) |
+
+O visual usa Three.js com shaders aproximados. [Universo vivo](docs/universo-vivo.md) explica o que cada elemento significa, o que é simulação e as medições de desempenho. **Configurações → Reduzir movimentos** desliga órbitas, viagens e cenas.
+
+## Conecte seu agente de IA
+
+Em uma instalação com servidor, abra **Configurações → Conectar meu agente**. A tela cria a conexão, entrega a configuração MCP pronta para copiar e avisa quando o agente faz o primeiro contato. Depois disso ele pode:
+
+- **Sugerir conexões em Descobertas.** Você escolhe quais ideias enviar. Ele devolve até cinco pares com o motivo e uma citação de cada lado. Só você aprova.
+- **Entregar materiais no Estúdio.** Textos, tabelas, mapas, desenhos e links entram na página do pedido.
+
+O MCP não acorda o agente. Depois de enviar a seleção, chame-o na conversa dele com a frase que a tela mostra.
+
+| Conexão ativa | Sugestão para revisar | Pedido enviado, no celular |
+| --- | --- | --- |
+| ![Tela Conectar meu agente com o agente Astro conectado](docs/prints/desktop-agente.webp) | ![Descobertas com uma sugestão do agente Astro entre Podcast e Diário de bordo](docs/prints/desktop-agente-sugestao.webp) | ![Descobertas esperando as sugestões do agente](docs/prints/mobile-agente-espera.webp) |
+
+O agente precisa aceitar MCP por Streamable HTTP com um cabeçalho `Authorization`. O GitHub Pages, o Android e o arquivo offline não têm servidor. Neles, use a troca manual do Estúdio. [Passo a passo](docs/v3-inicio.md#conexão-direta-com-servidor)
+
 ## O que vem depois da V3
 
-O plano em estudo começa com documentos, imagens, áudios e links associados a ideias (V4). O objetivo da V5 é revelar conexões que a pessoa possa revisar. A V6 avalia pesquisa com IA e fontes verificáveis. A V7 tem como objetivo permitir que cada pessoa conecte seu próprio agente de IA para gerar materiais e entregá-los diretamente no Estúdio.
+O plano em estudo começa com documentos, imagens, áudios e links associados a ideias (V4). As conexões sugeridas (V5) e o agente próprio (V7) já têm uma primeira versão, descrita acima. A V6 avalia pesquisa com IA e fontes verificáveis. O que falta está em [pendências](pendencias.md).
 
 ## Teste pelo GitHub Pages
 
-Na [demonstração pública](https://brendazzztech.github.io/oficina-de-mundos/oficina-v3/), crie um perfil local com apelido e PIN de teste e escolha **Explorar exemplos**. O perfil fica no navegador. No Estúdio, use **Pedir ao meu agente → Guardar pedido → Copiar pedido**. Cole a instrução na conversa do agente que você usa e traga a resposta em JSON por **Colar entrega**. A [conexão direta por MCP](docs/v3-inicio.md#estúdio-e-seu-agente-de-ia) requer uma instalação com servidor e um agente compatível.
+Na [demonstração pública](https://brendazzztech.github.io/oficina-de-mundos/oficina-v3/), crie um perfil local com apelido e PIN de teste e escolha **Explorar exemplos**. O perfil fica no navegador. No Estúdio, use **Pedir ao meu agente → Guardar pedido → Copiar pedido**. Cole a instrução na conversa do agente que você usa e traga a resposta em JSON por **Colar entrega**. A [conexão direta por MCP](docs/v3-inicio.md#conexão-direta-com-servidor) requer uma instalação com servidor e um agente compatível.
 
 Para reproduzir o site da demonstração, execute `node pages/montar.mjs` na raiz e sirva a pasta gerada `_site` em localhost. O [fluxo de publicação](.github/workflows/pages.yml) atualiza o GitHub Pages a partir da `main`.
 
@@ -52,7 +87,7 @@ O teste recompila os arquivos de `outputs/oficina-v3/home`. Inclua os arquivos g
 
 | Plataforma | Como começar |
 | --- | --- |
-| [Web](outputs/oficina-v3) | Use o HTML offline ou o servidor local. O Estúdio também aceita entregas por meio de um conector MCP configurado separadamente. |
+| [Web](outputs/oficina-v3) | Use o HTML offline ou o servidor local. Com servidor, seu agente de IA se conecta por MCP. |
 | [Android](android) | Abra a pasta no Android Studio. A versão offline empacota a interface web no APK. |
 | [iOS](ios) | Abra o projeto no Xcode. A versão nativa em SwiftUI inclui mapa, captura, busca, tarefas e troca de arquivos. |
 

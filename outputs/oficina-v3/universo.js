@@ -2,7 +2,7 @@
 /** @typedef {{id: number, title: string, body: string}} TextoProjeto */
 /** @typedef {{x: number, y: number}} PosicaoNoMapa */
 /** @typedef {{scope: number, position: PosicaoNoMapa}} PosicaoDeAstro */
-/** @typedef {{id: number, title: string, note: string, kind: 'idea'|'project', color: number, tasks: Tarefa[], textos?: TextoProjeto[], archived: boolean, sources: number[], mapPositions?: PosicaoDeAstro[]}} Astro */
+/** @typedef {{id: number, title: string, note: string, kind: 'idea'|'project', color: number, tasks: Tarefa[], textos?: TextoProjeto[], archived: boolean, sources: number[], editadoEm?: number, mapPositions?: PosicaoDeAstro[]}} Astro */
 /** @typedef {{id: number, name: string, color: number, members: number[], position?: PosicaoNoMapa}} Galaxia */
 /** @typedef {{version: 1|2, nextId: number, items: Astro[], galaxies: Galaxia[], links: {from: number, to: number}[], resumeId: number|null}} Universo */
 
@@ -18,6 +18,84 @@ const avulsos = (data) => {
 };
 const primeiraPendente = (obj) => obj?.tasks.find((t) => !t.done);
 
+// Só o instante da última edição é persistido. O tamanho pode diminuir ao
+// remover texto e não depende do número de vezes que o usuário salvou.
+function escalaConteudo(astro) {
+  let peso = astro.note.trim().length;
+  for (const tarefa of astro.tasks) peso += 32 + tarefa.text.trim().length;
+  for (const texto of astro.textos ?? []) peso += 90 + texto.title.length + texto.body.trim().length;
+  return .69 + .51 * peso / (peso + 320);
+}
+
+// De 0 a 1. A galáxia amadurece com novos astros e com tarefas concluídas.
+function maturidadeGalaxia(astros) {
+  const tarefas = astros.flatMap(o => o.tasks);
+  const feitas = tarefas.length ? tarefas.filter(t => t.done).length / tarefas.length : 0;
+  return astros.length ? .15 + .55 * astros.length / (astros.length + 4) + .30 * feitas : 0;
+}
+
+// O que o mundo 3D precisa saber de um astro. Os pais só existem nas fusões.
+function retratar(data, astro, nivel = 0) {
+  const pais = astro.sources.length === 2 && nivel < 3 ? astro.sources.map(id => objeto(data, id)).filter(Boolean) : [];
+  return {
+    id: astro.id, tipo: astro.kind, cor: astro.color, tarefas: astro.tasks, editadoEm: astro.editadoEm,
+    pais: pais.length === 2 ? pais.map(pai => retratar(data, pai, nivel + 1)) : undefined,
+  };
+}
+
+// Relações ativas dos dois lados, sem repetir e sem os próprios pais.
+function herancaDaFusao(data, a, b) {
+  const pais = new Set([a.id, b.id]);
+  const vizinhos = new Set(data.links.flatMap(({ from, to }) =>
+    pais.has(from) ? [to] : pais.has(to) ? [from] : []).filter(id => !pais.has(id) && !objeto(data, id).archived));
+  return { tarefas: [...a.tasks, ...b.tasks], vizinhos: [...vizinhos] };
+}
+
+// Os pais nunca mudam. A nova ideia recebe cópias e guarda as duas origens.
+function fundirAstros(data, a, b, { titulo, nota = '', tarefas = true, conexoes = true }) {
+  const heranca = herancaDaFusao(data, a, b);
+  const nova = capturar(data, titulo);
+  nova.note = nota;
+  nova.color = a.color;
+  nova.sources = [a.id, b.id];
+  if (a.kind === 'project' || b.kind === 'project') nova.kind = 'project';
+  if (tarefas) nova.tasks = heranca.tarefas.map(t => ({ id: data.nextId++, text: t.text, done: t.done }));
+  if (conexoes) for (const id of heranca.vizinhos) data.links.push({ from: nova.id, to: id });
+  return nova;
+}
+
+// Recusa quando outra fusão já depende da nova ideia.
+function desfazerFusao(data, nova) {
+  if (!data.items.includes(nova) || data.items.some(o => o.sources.includes(nova.id))) return false;
+  data.items = data.items.filter(o => o !== nova);
+  data.links = data.links.filter(l => l.from !== nova.id && l.to !== nova.id);
+  for (const g of data.galaxies) g.members = g.members.filter(id => id !== nova.id);
+  return true;
+}
+
+// Galáxias ligadas a esta por conexões, fusões ou ideias em comum.
+function atalhosDaGalaxia(data, galaxia) {
+  const vivos = new Set(ativos(data).map(o => o.id));
+  const daqui = new Set(galaxia.members.filter(id => vivos.has(id)));
+  const pares = [...data.links.map(l => [l.from, l.to]),
+    ...ativos(data).flatMap(o => o.sources.map(id => [o.id, id]))];
+  return data.galaxies.filter(g => g !== galaxia).map(g => {
+    const la = new Set(g.members.filter(id => vivos.has(id)));
+    let pontes = [...daqui].filter(id => la.has(id)).length;
+    for (const [a, b] of pares) {
+      if (!vivos.has(a) || !vivos.has(b) || (la.has(a) && daqui.has(a)) || (la.has(b) && daqui.has(b))) continue;
+      if ((daqui.has(a) && la.has(b)) || (daqui.has(b) && la.has(a))) pontes++;
+    }
+    return { galaxia: g, pontes };
+  }).filter(a => a.pontes).sort((a, b) => b.pontes - a.pontes);
+}
+
+function brilhoRecente(astro, agora = Date.now()) {
+  if (!astro.editadoEm) return 0;
+  const dias = Math.max(0, agora - astro.editadoEm) / 86400000;
+  return Math.max(0, 1 - dias / 7) ** 2;
+}
+
 function posicionarAstro(astro, scope, position) {
   const positions = astro.mapPositions || [];
   astro.mapPositions = [...positions.filter((entry) => entry.scope !== scope), { scope, position }];
@@ -25,7 +103,7 @@ function posicionarAstro(astro, scope, position) {
 
 function capturar(data, title) {
   const id = data.nextId++;
-  const astro = { id, title, note: '', kind: 'idea', color: id % 6, tasks: [], archived: false, sources: [] };
+  const astro = { id, title, editadoEm: Date.now(), note: '', kind: 'idea', color: id % 6, tasks: [], archived: false, sources: [] };
   data.items.push(astro);
   return astro;
 }
@@ -79,6 +157,11 @@ function lerUniverso(raw) {
       return { id: register(t.id), text: t.text, done: t.done };
     });
     const astro = { id, title: o.title, note: o.note, kind: o.kind, color: o.color, tasks, archived: o.archived, sources: o.sources };
+    if (o.editadoEm !== undefined) {
+      require(Number.isSafeInteger(o.editadoEm) && o.editadoEm >= 0 && o.editadoEm <= 8640000000000000,
+        'A data de edição de um astro é inválida.');
+      astro.editadoEm = o.editadoEm;
+    }
     if (o.textos !== undefined) {
       require(value.version === 2 && o.kind === 'project' && Array.isArray(o.textos), 'Há textos em um objeto ou formato incompatível.');
       astro.textos = o.textos.map((texto) => {
@@ -135,5 +218,6 @@ function lerUniverso(raw) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { arquivoLimite, lerUniverso, novoUniverso, capturar };
+  module.exports = { arquivoLimite, lerUniverso, novoUniverso, capturar, escalaConteudo, maturidadeGalaxia, brilhoRecente, retratar, atalhosDaGalaxia,
+    herancaDaFusao, fundirAstros, desfazerFusao };
 }

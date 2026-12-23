@@ -14,22 +14,43 @@ dialog.voo-volta[open] { animation: none; }
 .fim-voo { background: #050511; z-index: 20; pointer-events: none; }
 html:has(.voo-galaxia[open]) { overflow: hidden; }
 
-.na-galaxia #mapa {
-  background: radial-gradient(ellipse at 25% 65%, #30205742, transparent 61%),
-    radial-gradient(ellipse at 93% 30%, #183d6038, transparent 48%), #060715;
-}
-.na-galaxia #mapa::before {
+.na-galaxia #mapa { background: #04050c; grid-template-columns: minmax(0, 1fr); }
+/* Sem WebGL, a poeira estática ocupa o lugar do céu em 3D. */
+.na-galaxia #mapa:not(:has(> .estrelas-3d:not([hidden])))::before {
   content: ""; position: absolute; inset: 0; pointer-events: none; z-index: -1;
   background-image: var(--poeira-estelar);
 }
-.na-galaxia #mapa-conteudo {
-  background: radial-gradient(ellipse at 44% 54%, color-mix(in srgb, var(--tom-galaxia) 9%, transparent), transparent 68%);
+.na-galaxia #mapa-conteudo { position: relative; z-index: 0; }
+.na-galaxia .estrelas-3d { mask-image: linear-gradient(#000 84%, transparent); }
+
+/* O céu passa por baixo do cabeçalho. A barra é um vidro sobre a cena. */
+#oficina { --topo: calc(73px + env(safe-area-inset-top)); }
+#oficina:is(.na-home, .na-galaxia) { position: relative; }
+#oficina:is(.na-home, .na-galaxia) > header {
+  position: absolute; inset: 0 0 auto; z-index: 5; border-color: #ffffff12;
+  background: none;
+}
+/* O desfoque fica numa camada própria. No cabeçalho, ele prenderia a barra
+   inferior do celular, que é fixa na janela. */
+#oficina:is(.na-home, .na-galaxia) > header::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(#05060ec9, #05060e6b); backdrop-filter: blur(14px) saturate(1.3);
+}
+#oficina:is(.na-home, .na-galaxia) #aviso { top: calc(var(--topo) + 12px); bottom: auto; }
+#oficina.na-galaxia #mapa { min-height: 100dvh; }
+#oficina.na-galaxia #mapa-conteudo { padding-top: calc(var(--topo) + clamp(14px, 3vw, 34px)); padding-bottom: 28px; }
+#oficina:is(.na-home, .na-galaxia) :is(#visualizacao, #global) button:not(.primario) {
+  background: #ffffff0d; border-color: #ffffff1c;
+}
+#oficina:is(.na-home, .na-galaxia) :is(#visualizacao, #global) button:not(.primario):is(:hover, [aria-pressed=true]) {
+  background: #ffffff21; border-color: #ffffff3d;
 }
 .na-galaxia .orbita strong { font-size: clamp(16px, 2vw, 23px); }
 .na-galaxia .orbita small { margin-top: 5px; }
 .na-galaxia .orbita canvas { width: 110%; max-width: 265px; }
 @media (max-width: 670px) {
-  .na-galaxia #mapa-conteudo { padding: 20px 16px; gap: 14px; }
+  #oficina { --topo: calc(57px + env(safe-area-inset-top)); }
+  #oficina.na-galaxia #mapa-conteudo { padding: calc(var(--topo) + 14px) 16px 16px; gap: 14px; }
   .na-galaxia .titulo { gap: 12px; }
   .na-galaxia .titulo .acoes { gap: 6px; }
   .na-galaxia .titulo [data-cmd=mapa] { padding-inline: 9px; font-size: 13px; }
@@ -39,19 +60,23 @@ html:has(.voo-galaxia[open]) { overflow: hidden; }
 /* A trilha passa pelo centro do desenho. O nome permanece na horizontal. */
 .na-galaxia .campo-orbitas[data-sistema] {
   display: block; padding: 0; min-height: max(490px, var(--altura-sistema));
-  --largura-astro: clamp(118px, 23%, 192px);
+  --largura-astro: clamp(118px, 24%, 236px);
 }
 .na-galaxia [data-sistema] .orbita {
   position: absolute; top: 0; left: 0; width: var(--largura-astro);
-  height: auto;
+  height: auto; z-index: var(--plano, 1);
   justify-content: start; padding: 0; border: none; gap: 0;
   text-shadow: 0 1px 5px #060715, 0 1px 12px #060715;
 }
+/* Os planos vão de 10, no fundo, a 90, na frente. A estrela fica no 50. */
+.na-galaxia [data-sistema] .orbita:is(:hover, :focus-visible) { z-index: 95; }
+.na-galaxia [data-sistema] .orbita.arrastando { z-index: 98; }
+.na-galaxia [data-sistema] :is(.atalho-abismo, .lente-no-mapa) { z-index: 96; }
 .na-galaxia [data-sistema] .orbita canvas {
   width: 100%; flex: none; scale: var(--escala-astro, 1);
 }
 .na-galaxia [data-sistema] .orbita strong {
-  font-size: clamp(14px, 1.8vw, 19px); width: 100%; white-space: nowrap;
+  font-size: clamp(14px, 1.8vw, 19px); width: fit-content; max-width: 100%; align-self: center; white-space: nowrap;
   text-overflow: ellipsis; overflow: hidden; line-height: 1.25;
 }
 .na-galaxia [data-sistema] .orbita small { margin-top: 2px; font-size: 12px; }
@@ -61,27 +86,25 @@ html:has(.voo-galaxia[open]) { overflow: hidden; }
 }
 .trilhas {
   position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
-  fill: none; stroke: color-mix(in srgb, var(--tom-galaxia) 36%, transparent);
+  fill: none; stroke: color-mix(in srgb, var(--tom-galaxia) 30%, #ffffff3d);
   stroke-width: 1;
-}
-.na-galaxia [data-sistema]::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(ellipse closest-side at 50% var(--centro-y),
-    #ff9a542b, #ea749807 52%, transparent 95%);
+  /* O trecho distante da órbita perde contraste, como o resto da cena. */
+  mask-image: linear-gradient(#0003 6%, #0007 45%, #000 92%);
 }
 
 /* O mapa usa toda a área livre entre a navegação e os comandos. */
 #oficina.na-home { display: flex; flex-direction: column; min-height: 100dvh; }
 .na-home main { display: flex; flex: 1; flex-direction: column; }
 #oficina.na-home #mapa { flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr); }
-#oficina.na-home #mapa-conteudo { width: 100%; padding: 0; min-width: 0; }
+#oficina.na-home #mapa-conteudo { width: 100%; padding: var(--topo) 0 0; min-width: 0; }
 .na-home .home-galaxias { grid-template-rows: 1fr auto auto; }
 .na-home .home-galaxias [data-sistema] {
   display: block; padding: 0; overflow: clip; min-height: calc(490px + var(--extras, 0) * 158px);
-  --tamanho: clamp(140px, min(19vw, 24dvh), 248px);
+  --tamanho: clamp(140px, min(22vw, 31dvh), 330px);
 }
 .na-home .home-cabecalho {
-  top: 50%; left: 50%; translate: -50% -50%;
+  /* As galáxias passam por trás dos comandos centrais e nunca roubam o clique. */
+  top: 50%; left: 50%; translate: -50% -50%; z-index: 3;
   pointer-events: none; text-shadow: 0 2px 20px #040312;
 }
 .na-home .home-cabecalho h2 {
@@ -111,7 +134,6 @@ html:has(.voo-galaxia[open]) { overflow: hidden; }
 .na-home .home-galaxias [data-abismo-home] {
   --abismo-largura: var(--tamanho);
   left: var(--abismo-x, 50%); top: var(--abismo-y, 50%);
-  filter: drop-shadow(0 0 12px #ff662237);
 }
 #mapa .atalho-abismo canvas { transition: filter .2s; }
 #mapa .atalho-abismo:is(:hover,:focus-visible,.abismo-em-uso) canvas {
@@ -165,3 +187,184 @@ html:has(.voo-galaxia[open]) { overflow: hidden; }
 @media (max-width: 350px) {
   .na-galaxia [data-sistema] .orbita strong { font-size: 13.5px; }
 }
+
+.sol-central {
+  position: absolute; z-index: 50;
+  left: 50%; top: var(--centro-y);
+  translate: -50% -50%;
+  aspect-ratio: 1; height: auto;
+  pointer-events: none;
+}
+/* O disco ocupa um quarto da imagem. O resto é a coroa. */
+.sol-central[data-modelo] { width: clamp(208px, 46%, 500px); }
+.sol-central:not([data-modelo]) {
+  width: clamp(39px, 7.5%, 74px);
+  border-radius: 50%;
+  background: radial-gradient(circle at 46% 44%, #fff, #fffbd6 39%, #ffdc75 57%, #ff9248 68%, #fff0 71%);
+  box-shadow: 0 0 8px #ffdf94, 0 0 23px #ff9b42, 0 0 54px 13px #fc67236e, 0 0 95px 28px #ff874333;
+}
+
+dialog.cena-astro {
+  background: radial-gradient(ellipse at center, #10101f, #06070f 58%, #020308);
+  color: #fff;
+}
+.cena-astro strong {
+  position: absolute; inset: auto 8% 9%; text-align: center;
+  font-size: clamp(18px, 3vw, 34px); overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+  text-shadow: 0 2px 12px #080616;
+}
+.cena-astro small {
+  display: block; margin-bottom: 8px; color: #ffe3a6; font-size: clamp(12px, 1.2vw, 15px);
+  font-weight: 700; letter-spacing: .02em;
+}
+.cena-supernova strong { opacity: 0; animation: revelar-nome 900ms ease-out 1500ms forwards; }
+@keyframes revelar-nome { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.cena-astro button { position: absolute; top: 4%; right: 4%; }
+.cena-astro::after, .voo-planeta::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle closest-side, #fff, #ffc49166 28%, transparent 85%);
+  opacity: var(--claridade, 0);
+}
+.voo-planeta::after {
+  background: radial-gradient(ellipse at 40% 40%, #f0efff99, var(--halo));
+  opacity: var(--nevoa, 0);
+  backdrop-filter: blur(calc(8px * var(--nevoa, 0)));
+}
+
+/* O brilho muda sem alterar a superfície iluminada pela estrela. */
+canvas.astro-recente {
+  --halo-recente: color-mix(in srgb, var(--cor-astro) calc(52% * var(--atividade)), transparent);
+  filter: brightness(calc(1 + .12 * var(--atividade))) drop-shadow(0 0 12px var(--halo-recente));
+}
+
+.fios-do-mapa .constelacao .fio-conexao {
+  stroke: #b9d6ff; stroke-width: 1.1; opacity: .5;
+}
+.na-galaxia .fios-do-mapa { z-index: 49; }
+.fios-do-mapa .constelacao .estrela-do-fio {
+  fill: #f5fbff; stroke: #bae3ff; stroke-width: .55;
+  filter: drop-shadow(0 0 3px #79ceff);
+}
+.fios-do-mapa .constelacao.em-foco .fio-conexao {
+  stroke: #fff2b7; stroke-width: 2; opacity: 1;
+}
+.fios-do-mapa .constelacao.distante { opacity: .56; }
+
+/* Comandos da home reunidos em uma base de vidro sobre o céu. */
+#mapa .home-acoes button {
+  background: #ffffff10; border-color: #ffffff1f; box-shadow: inset 0 1px #ffffff17;
+}
+#mapa .home-acoes button:hover {
+  background: #ffffff24; border-color: #ffffff45; box-shadow: inset 0 1px #ffffff2b;
+}
+#mapa .home-acoes .primario { background: #ece4ff; border-color: #fff; color: #1a1230; box-shadow: none; }
+#mapa .home-acoes .primario:hover { background: #fff; box-shadow: none; }
+@media (min-width: 671px) {
+  .na-home .home-acoes {
+    width: fit-content; max-width: calc(100% - 24px); padding: 8px; flex-wrap: nowrap;
+    background: #070912a6; border: 1px solid #ffffff17; border-radius: 22px;
+    backdrop-filter: blur(18px) saturate(1.4); box-shadow: 0 18px 50px #0009;
+  }
+  .na-home .home-acoes button { border-radius: 14px; white-space: nowrap; }
+}
+.na-home .home-cabecalho h2 { text-shadow: 0 2px 34px #03040be0, 0 1px 3px #03040b; }
+.home-passeio { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; pointer-events: auto; }
+.na-home .home-cabecalho .home-passeio button {
+  margin: 0; min-height: 44px; padding: 8px 15px; border-radius: 99px; font-size: 14px; white-space: nowrap;
+  background: #ffffff14; border-color: #ffffff30; box-shadow: none; backdrop-filter: blur(10px);
+}
+.na-galaxia .titulo .acoes button { background: #ffffff0f; border-color: #ffffff1f; backdrop-filter: blur(10px); }
+.na-galaxia .titulo .acoes button:hover { background: #ffffff24; }
+.na-galaxia .titulo .acoes button[aria-pressed=true] { background: #cfb6ff3d; border-color: #cfb6ff8f; }
+
+/* Detalhe: o astro ganha uma cena própria, com a mesma luz do sistema. */
+#oficina #detalhe { width: min(1040px, 100%); }
+#oficina #detalhe .cabecalho-astro {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 440px); min-height: 330px; overflow: hidden;
+  padding: 8px 0 8px clamp(18px, 4vw, 44px); border-radius: 26px; border: 1px solid #ffffff14;
+  background: radial-gradient(ellipse 62% 90% at 78% 50%, #17193073, transparent), #05060d;
+}
+#detalhe .cabecalho-astro::before {
+  content: ""; position: absolute; inset: 0; background-image: var(--poeira-estelar); background-size: 760px;
+  mask-image: linear-gradient(90deg, #0004, #000 60%);
+}
+#detalhe .cabecalho-astro > * { position: relative; }
+#detalhe .cabecalho-astro .fusao-animacao { position: absolute; }
+@media (max-width: 670px) {
+  #oficina #detalhe .cabecalho-astro {
+    grid-template-columns: minmax(0, 1fr); min-height: 0; padding: 0 0 20px; justify-items: center; text-align: center;
+  }
+  #detalhe .cabecalho-astro > .pilha { padding-inline: 16px; width: 100%; }
+  #detalhe .cabecalho-astro > canvas { order: -1; width: min(100%, 330px); }
+}
+
+/* Entrada: nascer do sol visto da órbita. */
+.capa-3d { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+.com-capa .entrada-arte { display: none; }
+#entrada.com-capa .entrada-marca { align-self: start; padding-top: clamp(40px, 13dvh, 130px); text-align: left; }
+#entrada.com-capa .entrada-marca p { font-size: clamp(38px, 6vw, 82px); max-width: 7ch; text-shadow: 0 2px 40px #02030a; }
+#entrada.com-capa .entrada-painel {
+  background: #080a149e; border-color: #ffffff1f; box-shadow: 0 30px 90px #000a;
+  backdrop-filter: blur(22px) saturate(1.4);
+}
+#entrada.com-capa .entrada-painel :is(.entrada-modos, #teclado-pin) button { background: #ffffff0d; border-color: #ffffff1a; }
+#entrada.com-capa .entrada-painel :is(.entrada-modos, #teclado-pin) button:hover { background: #ffffff1f; }
+#entrada.com-capa .entrada-modos button[aria-pressed=true] { background: #cfb6ff33; border-color: #cfb6ff80; }
+#entrada.com-capa input { background: #05060ec7; border-color: #ffffff24; }
+@media (max-width: 670px) {
+  #entrada.com-capa .entrada-marca { align-self: center; padding: 0; }
+  #entrada.com-capa .entrada-marca p { font-size: 26px; max-width: none; }
+}
+
+/* Num aparelho que se mostrou lento, o vidro fosco sai de cena. Ele obriga a tela
+   a borrar o céu de novo a cada quadro. */
+:root[data-leve] *, :root[data-leve] *::before, :root[data-leve] *::after, :root[data-leve] *::backdrop { backdrop-filter: none !important; }
+/* O vidro também mantinha estes botões acima das constelações e guardava dentro
+   deles o texto para leitores de tela. */
+:root[data-leve] :is(.home-passeio, .titulo .acoes, .atalhos) button { position: relative; }
+
+.chave-ajuste {
+  display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 48px;
+  padding: 14px 16px; border: 1px solid #ffffff1f; border-radius: 16px; background: #ffffff0a; cursor: pointer;
+}
+.chave-ajuste span { display: grid; gap: 3px; }
+.chave-ajuste small { color: #c3bfd6; font-size: 14px; line-height: 1.4; }
+.chave-ajuste input {
+  appearance: none; flex: none; position: relative; width: 52px; height: 30px; margin: 0; padding: 0; border-radius: 99px;
+  border: 1px solid #ffffff59; background: #ffffff1a; cursor: pointer; transition: background .18s;
+}
+.chave-ajuste input::before {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
+  background: #fff; transition: transform .18s;
+}
+.chave-ajuste input:checked { background: #8f6fe8; border-color: #c9b6ff; }
+.chave-ajuste input:checked::before { transform: translateX(22px); }
+.chave-ajuste input:focus-visible { outline: 3px solid #a9e6ff; outline-offset: 3px; }
+.ligar-agente {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 18px;
+  padding: 14px 16px; border: 1px solid #ffffff1f; border-radius: 16px; background: #ffffff0a;
+}
+.ligar-agente > span { display: grid; gap: 3px; flex: 1 1 220px; }
+.ligar-agente small { color: #c3bfd6; font-size: 14px; line-height: 1.4; }
+.estado-agente {
+  display: flex; align-items: center; gap: 11px; padding: 12px 16px; border-radius: 14px; font-weight: 700;
+  border: 1px solid #ffffff1f; background: #ffffff0a; overflow-wrap: anywhere;
+}
+.estado-agente span { min-width: 0; }
+.estado-agente i { flex: none; width: 11px; height: 11px; border-radius: 50%; background: #8b86a3; }
+.estado-agente[data-estado=esperando] i { background: #ffc778; box-shadow: 0 0 12px #ffb14d; animation: espera-agente 1.8s ease-in-out infinite; }
+.estado-agente[data-estado=conectado] { border-color: #7fe3c25c; background: #1b4a3d4d; }
+.estado-agente[data-estado=conectado] i { background: #83f0cb; box-shadow: 0 0 12px #4fe0ae; }
+@keyframes espera-agente { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { html:not([data-movimento=normal]) .estado-agente i { animation: none; } }
+html[data-movimento=reduzido] .estado-agente i { animation: none; }
+#config-mcp { font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; resize: vertical; white-space: pre; overflow: auto; }
+#titulo-emitido { overflow-wrap: anywhere; }
+#titulo-emitido:focus { outline: none; }
+#integracoes-mcp a, #painel .pilha > p a { color: #d3bfff; text-underline-offset: 3px; }
+.a-mao summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+.a-mao summary::before { content: "›"; margin-right: 9px; transition: rotate .15s; }
+.a-mao[open] summary::before { rotate: 90deg; }
+.a-mao summary:focus-visible { outline: 2px solid var(--lav); outline-offset: 3px; border-radius: 8px; }
+@media (forced-colors: active) { .chave-ajuste input { appearance: auto; } .chave-ajuste input::before { content: none; } }

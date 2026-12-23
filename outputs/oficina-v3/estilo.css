@@ -96,6 +96,11 @@ dialog::backdrop { background: #05040bbe; }
 .painel-topo { display: flex; justify-content: space-between; align-items: center; gap: 9px; margin-bottom: 18px; }
 .painel-topo h2 { font-size: 27px; overflow-wrap: anywhere; }
 .pilha { display: grid; gap: 14px; }
+#permissoes-mcp, #opcoes-mcp fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+#permissoes-mcp legend { padding: 0; font-weight: 700; }
+#opcoes-mcp legend { padding-top: 10px; color: var(--lav); font-size: 14px; }
+#opcoes-mcp label { display: flex; align-items: center; min-height: 44px; gap: 10px; cursor: pointer; }
+#opcoes-mcp input { flex: none; width: 19px; height: 19px; accent-color: var(--lav); }
 .tokens-mcp { list-style: none; padding: 0; margin: 0; }
 .tokens-mcp li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .tokens-mcp li > div { min-width: 0; overflow-wrap: anywhere; }
@@ -238,7 +243,9 @@ button.destaque:focus-visible, h1:focus-visible, h2:focus-visible { outline-offs
   border-color: #dbc6ff;
 }
 #aviso { display: flex; align-items: center; gap: 10px; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 5; }
-#aviso button { background: #2b1f40; color: #fff3ff; }
+/* O aviso cobre parte do mapa. Só o botão dele recebe o ponteiro. */
+#aviso { pointer-events: none; }
+#aviso button { background: #2b1f40; color: #fff3ff; pointer-events: auto; }
 .tarefa:has(input:checked) { border: 1px solid #78caab60; background: #18352e; }
 .tarefa input:checked + span { color: #b9dfcd; text-decoration: line-through; text-decoration-color: #8ae5b3; }
 .cabecalho-astro { position: relative; }

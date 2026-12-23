@@ -4,8 +4,10 @@ import { extname } from 'node:path';
 import universo from '../outputs/oficina-v3/universo.js';
 import { limiteTokensMcp } from './banco.mjs';
 import { atenderMcp } from './mcp.mjs';
+import { DescobertaInvalida } from './descobertas.mjs';
 import { PedidoDoEstudioInvalido } from './estudio.mjs';
 import modeloEstudio from '../outputs/oficina-v3/entregas.js';
+import { permissoesMcp, permissoesOriginais, permissoesValidas, sugereConexoes } from './permissoes.mjs';
 
 const { arquivoLimite, lerUniverso } = universo;
 const prefixo = '/oficina/oficina-v3/';
@@ -13,6 +15,7 @@ const caminhoApi = prefixo + 'api/universo';
 const caminhoMcp = prefixo + 'mcp';
 const caminhoTokens = prefixo + 'api/mcp/tokens';
 const caminhoEstudio = prefixo + 'api/estudio';
+const caminhoDescobertas = prefixo + 'api/descobertas';
 const assets = new Map([
   ...['index.html', 'estilo.css', 'universo.js', 'gestos.js', 'servidor.js', 'perfis.js', 'entrada.js',
     'home/home.js', 'home/home.css', 'ceu.js', 'entregas.js', 'estudio.js', 'estudio.css', 'oficina.js', 'ceu/m74.webp', 'ceu/ofiuco.webp']
@@ -67,7 +70,7 @@ async function gerenciarTokens(req, res, banco, titular, origem, id) {
     throw new FalhaHttp(405, 'Método indisponível.');
   }
   if (req.method === 'GET') {
-    json(res, 200, { tokens: banco.listarTokensMcp(titular), limite: limiteTokensMcp });
+    json(res, 200, { tokens: banco.listarTokensMcp(titular), limite: limiteTokensMcp, permissoesDisponiveis: permissoesMcp });
     return;
   }
   if (req.headers.origin !== origem) throw new FalhaHttp(403, 'Origem não autorizada.');
@@ -85,7 +88,10 @@ async function gerenciarTokens(req, res, banco, titular, origem, id) {
   catch { throw new FalhaHttp(400, 'JSON inválido.'); }
   const nome = typeof dados?.nome === 'string' ? dados.nome.trim() : '';
   if (!nome || nome.length > 60) throw new FalhaHttp(422, 'Digite um nome de até 60 caracteres.');
-  const resultado = banco.gerarTokenMcp(titular, nome);
+  if (!permissoesValidas(dados.permissoes)) {
+    throw new FalhaHttp(422, 'Escolha pelo menos uma permissão da lista, sem repetir nenhuma.');
+  }
+  const resultado = banco.gerarTokenMcp(titular, nome, dados.permissoes);
   if (!resultado) throw new FalhaHttp(409, 'Você chegou ao limite de tokens. Revogue um token para gerar outro.');
   json(res, 201, resultado);
 }
@@ -123,6 +129,39 @@ async function atenderEstudio(req, res, estudo, titular, origem, id) {
   }
 }
 
+async function atenderDescobertas(req, res, banco, titular, origem, id) {
+  const { descobertas } = banco;
+  const metodos = id === null ? ['GET', 'POST'] : ['DELETE'];
+  if (!metodos.includes(req.method)) {
+    res.setHeader('Allow', metodos.join(', '));
+    throw new FalhaHttp(405, 'Método indisponível.');
+  }
+  if (req.method === 'GET') {
+    const agentes = banco.listarTokensMcp(titular).filter(t => sugereConexoes(t.permissoes))
+      .map(({ nome, ultimoUso }) => ({ nome, ultimoUso }));
+    json(res, 200, { pedido: descobertas.ler(titular), agentes });
+    return;
+  }
+  if (req.headers.origin !== origem) throw new FalhaHttp(403, 'Origem não autorizada.');
+  if (id !== null) {
+    if (!descobertas.apagar(titular, id)) throw new FalhaHttp(404, 'Pedido de descoberta não encontrado.');
+    json(res, 200, { apagado: true });
+    return;
+  }
+  if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') {
+    throw new FalhaHttp(415, 'Envie a seleção em JSON.');
+  }
+  const raw = await corpo(req, 128 * 1024);
+  let dados;
+  try { dados = JSON.parse(raw); }
+  catch { throw new FalhaHttp(400, 'JSON inválido.'); }
+  try { json(res, 200, descobertas.publicar(titular, dados)); }
+  catch (erro) {
+    if (erro instanceof DescobertaInvalida) throw new FalhaHttp(422, erro.message);
+    throw erro;
+  }
+}
+
 export function criarServidor({ banco, autenticar, autenticarMcp, origem, local = false }) {
   const hostLocal = new URL(origem).host;
   return createServer({ requestTimeout: 30_000 }, async (req, res) => {
@@ -133,6 +172,13 @@ export function criarServidor({ banco, autenticar, autenticarMcp, origem, local 
         return;
       }
       const path = new URL(req.url, origem).pathname;
+      if (path === caminhoDescobertas || path.startsWith(caminhoDescobertas + '/')) {
+        const titular = await autenticar(req);
+        if (!titular) throw new FalhaHttp(401, 'Entre com uma conta autorizada na Oficina.');
+        await atenderDescobertas(req, res, banco, titular, origem,
+          path === caminhoDescobertas ? null : path.slice(caminhoDescobertas.length + 1));
+        return;
+      }
       if (path === caminhoEstudio || path.startsWith(caminhoEstudio + '/')) {
         const titular = await autenticar(req);
         if (!titular) throw new FalhaHttp(401, 'Entre com uma conta autorizada na Oficina.');
@@ -150,7 +196,8 @@ export function criarServidor({ banco, autenticar, autenticarMcp, origem, local 
       }
       if (path === caminhoMcp) {
         const bearer = /^Bearer (ofm_\S*)$/i.exec(req.headers.authorization || '');
-        const titular = bearer ? banco.autenticarTokenMcp(bearer[1]) : await autenticarMcp?.(req);
+        const acesso = bearer ? banco.autenticarTokenMcp(bearer[1]) : null;
+        const titular = bearer ? acesso?.titular : await autenticarMcp?.(req);
         if (!titular) {
           res.setHeader('WWW-Authenticate', 'Bearer realm="Oficina MCP"');
           json(res, 401, { erro: 'Autorize a conexão na Oficina.' });
@@ -165,7 +212,7 @@ export function criarServidor({ banco, autenticar, autenticarMcp, origem, local 
         let mensagem;
         try { mensagem = JSON.parse(raw); }
         catch { throw new FalhaHttp(400, 'JSON inválido.'); }
-        await atenderMcp(req, res, mensagem, banco, titular);
+        await atenderMcp(req, res, mensagem, banco, titular, bearer ? acesso.permissoes : permissoesOriginais, bearer ? acesso.nome : 'Agente');
         return;
       }
       if (path === caminhoApi) {
